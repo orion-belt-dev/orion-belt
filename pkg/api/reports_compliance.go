@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-pdf/fpdf"
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
 )
 
@@ -787,59 +786,130 @@ func renderComplianceJSON(r *complianceReport, format string, generatedAt time.T
 	}, "", "  ")
 }
 
-// pdfPrintableWidth is the usable width of a landscape A4 page in mm.
-const pdfPrintableWidth = 277.0
+// complianceColumns names and formats each report column for print. CSV and
+// JSON keep the raw column keys and values.
+var complianceColumns = map[string]pdfColumn{
+	"event_type":          {Label: "Event", Kind: pdfEnum},
+	"event_id":            {Label: "Event ID", Kind: pdfID},
+	"timestamp":           {Label: "Time (UTC)", Kind: pdfTime},
+	"actor":               {Label: "User"},
+	"target":              {Label: "Target"},
+	"remote_user":         {Label: "Remote user"},
+	"status":              {Label: "Status", Kind: pdfEnum},
+	"reason":              {Label: "Reason"},
+	"approver":            {Label: "Approver"},
+	"authorization":       {Label: "Authorized by", Kind: pdfEnum, Flag: func(v string) bool { return v == authzUnresolved }},
+	"authorized_by":       {Label: "Reference", Kind: pdfID},
+	"permission_id":       {Label: "Grant ID", Kind: pdfID},
+	"user":                {Label: "User"},
+	"machine":             {Label: "Machine"},
+	"access_type":         {Label: "Access", Kind: pdfEnum},
+	"remote_users":        {Label: "Remote users"},
+	"kind":                {Label: "Kind", Kind: pdfEnum},
+	"granted_by":          {Label: "Granted by"},
+	"granted_at":          {Label: "Granted (UTC)", Kind: pdfTime},
+	"expires_at":          {Label: "Expires (UTC)", Kind: pdfTime},
+	"ended_at":            {Label: "Ended (UTC)", Kind: pdfTime},
+	"end_reason":          {Label: "End reason", Kind: pdfEnum},
+	"session_id":          {Label: "Session ID", Kind: pdfID},
+	"privileged":          {Label: "Privileged account", Kind: pdfBool},
+	"source":              {Label: "Source", Kind: pdfEnum},
+	"start_time":          {Label: "Started (UTC)", Kind: pdfTime},
+	"end_time":            {Label: "Ended (UTC)", Kind: pdfTime},
+	"recording_available": {Label: "Recording", Kind: pdfBool},
+}
+
+var complianceDescriptions = map[string]string{
+	reportTypeSOC2Access: "Every session opened and every access request made in the period, with the approval, grant or role that allowed each session.",
+	reportTypeISOReview:  "Every grant in force at the review time, standing grants first, then time-boxed grants by expiry.",
+	reportTypePCIAdmin:   "Every session and connection on targets tagged PCI in scope during the period.",
+}
 
 func renderCompliancePDF(r *complianceReport, generatedAt time.Time) ([]byte, error) {
-	pdf := fpdf.New("L", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Arial", "B", 14)
-	pdf.Cell(0, 8, r.Title)
-	pdf.Ln(9)
-
-	pdf.SetFont("Arial", "", 9)
-	pdf.Cell(0, 6, fmt.Sprintf("Generated at: %s UTC", generatedAt.Format("2006-01-02 15:04:05")))
-	pdf.Ln(5)
-	keys := make([]string, 0, len(r.Filters))
-	for k := range r.Filters {
-		keys = append(keys, k)
+	cols := make([]pdfColumn, len(r.Columns))
+	for i, key := range r.Columns {
+		c, ok := complianceColumns[key]
+		if !ok {
+			c = pdfColumn{Label: humanizeCode(key)}
+		}
+		cols[i] = c
 	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		pdf.Cell(0, 6, fmt.Sprintf("%s: %s", k, r.Filters[k]))
-		pdf.Ln(5)
+	meta := append(pdfFilterMeta(r.Filters),
+		pdfMeta{"Records", fmt.Sprint(len(r.Rows))},
+		pdfMeta{"Generated (UTC)", generatedAt.UTC().Format("2 Jan 2006 15:04")},
+	)
+	doc := pdfReport{
+		Title:       strings.TrimPrefix(r.Title, "Orion Belt "),
+		Description: complianceDescriptions[r.Type],
+		Meta:        meta,
+		Summary:     complianceSummary(r),
+		Columns:     cols,
+		Rows:        r.Rows,
+		Empty:       "No records in this period.",
 	}
-	records := fmt.Sprintf("Records: %d", len(r.Rows))
 	if r.Truncated {
-		records += " (truncated: narrow the range for a complete report)"
+		doc.Notice = "This report is incomplete: the period holds more records than one export reads. Export a shorter period to get every record."
 	}
-	pdf.Cell(0, 6, records)
-	pdf.Ln(8)
+	return renderReportPDF(doc, generatedAt)
+}
 
-	width := pdfPrintableWidth / float64(len(r.Columns))
-	widths := make([]float64, len(r.Columns))
-	for i := range widths {
-		widths[i] = width
+// complianceSummary states the totals a reviewer checks first, in a
+// sentence. It counts only what the rows show.
+func complianceSummary(r *complianceReport) string {
+	col := map[string]int{}
+	for i, k := range r.Columns {
+		col[k] = i
 	}
-	// Roughly two characters per millimetre at 7pt.
-	maxChars := int(width * 2)
-	writePDFHeader(pdf, r.Columns, widths)
-	pdf.SetFont("Arial", "", 7)
-	for _, row := range r.Rows {
-		if pdf.GetY() > 190 {
-			pdf.AddPage()
-			writePDFHeader(pdf, r.Columns, widths)
-			pdf.SetFont("Arial", "", 7)
+	value := func(row []string, key string) string {
+		i, ok := col[key]
+		if !ok || i >= len(row) {
+			return ""
 		}
-		for i, v := range row {
-			pdf.CellFormat(widths[i], 6, truncateForPDF(v, maxChars), "1", 0, "L", false, 0, "")
+		return row[i]
+	}
+	switch r.Type {
+	case reportTypeSOC2Access:
+		sessions, requests, unresolved := 0, 0, 0
+		for _, row := range r.Rows {
+			if value(row, "event_type") == "access_request" {
+				requests++
+				continue
+			}
+			sessions++
+			if value(row, "authorization") == authzUnresolved {
+				unresolved++
+			}
 		}
-		pdf.Ln(-1)
+		s := plural(sessions, "session", "sessions") + " and " + plural(requests, "access request", "access requests") + " in this period."
+		switch {
+		case sessions == 0:
+		case unresolved == 0:
+			s += " Every session is matched to an approval, a grant or a role."
+		default:
+			s += " " + plural(unresolved, "session has", "sessions have") + " no matching approval, grant or role and " +
+				map[bool]string{true: "is", false: "are"}[unresolved == 1] + " highlighted below."
+		}
+		return s
+	case reportTypeISOReview:
+		standing := 0
+		for _, row := range r.Rows {
+			if value(row, "kind") == "standing" {
+				standing++
+			}
+		}
+		return fmt.Sprintf("%s in force: %d standing, %d time-boxed.", plural(len(r.Rows), "grant", "grants"), standing, len(r.Rows)-standing)
+	case reportTypePCIAdmin:
+		privileged, recorded := 0, 0
+		for _, row := range r.Rows {
+			if value(row, "privileged") == "true" {
+				privileged++
+			}
+			if value(row, "recording_available") == "true" {
+				recorded++
+			}
+		}
+		return fmt.Sprintf("%s on PCI targets in this period: %d as a privileged account, %d with a recording.",
+			plural(len(r.Rows), "session", "sessions"), privileged, recorded)
 	}
-
-	var out bytes.Buffer
-	if err := pdf.Output(&out); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return ""
 }

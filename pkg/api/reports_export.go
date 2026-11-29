@@ -6,12 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-pdf/fpdf"
+
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
 )
 
@@ -406,138 +407,77 @@ func renderAuditCSV(rows []auditReportRow) ([]byte, error) {
 }
 
 func renderSessionPDF(rows []sessionReportRow, filters map[string]string, generatedAt time.Time) ([]byte, error) {
-	pdf := fpdf.New("L", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Arial", "B", 14)
-	pdf.Cell(0, 8, "Orion Belt Session Report")
-	pdf.Ln(9)
-
-	pdf.SetFont("Arial", "", 9)
-	pdf.Cell(0, 6, fmt.Sprintf("Generated at: %s UTC", generatedAt.Format("2006-01-02 15:04:05")))
-	pdf.Ln(5)
-	if len(filters) > 0 {
-		pdf.Cell(0, 6, "Filters: "+formatFilters(filters))
-		pdf.Ln(5)
+	cells := make([][]string, len(rows))
+	for i, r := range rows {
+		cells[i] = []string{r.ID, r.Username, r.Machine, r.RemoteUser, r.Source, r.StartTime, r.EndTime, r.Status}
 	}
-	pdf.Cell(0, 6, fmt.Sprintf("Records: %d", len(rows)))
-	pdf.Ln(8)
-
-	headers := []string{"Session ID", "User", "Machine", "Remote", "Source", "Started", "Ended", "Status"}
-	widths := []float64{50, 30, 30, 22, 18, 45, 45, 20}
-	writePDFHeader(pdf, headers, widths)
-	pdf.SetFont("Arial", "", 8)
-
-	for _, r := range rows {
-		if pdf.GetY() > 190 {
-			pdf.AddPage()
-			writePDFHeader(pdf, headers, widths)
-			pdf.SetFont("Arial", "", 8)
-		}
-		vals := []string{
-			truncateForPDF(r.ID, 36),
-			truncateForPDF(r.Username, 16),
-			truncateForPDF(r.Machine, 16),
-			truncateForPDF(r.RemoteUser, 12),
-			truncateForPDF(r.Source, 10),
-			truncateForPDF(r.StartTime, 24),
-			truncateForPDF(r.EndTime, 24),
-			truncateForPDF(r.Status, 12),
-		}
-		for i, v := range vals {
-			pdf.CellFormat(widths[i], 6, v, "1", 0, "L", false, 0, "")
-		}
-		pdf.Ln(-1)
-	}
-
-	var out bytes.Buffer
-	if err := pdf.Output(&out); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return renderReportPDF(pdfReport{
+		Title:       "Session report",
+		Description: "Sessions through the gateway that match the filters below, newest first.",
+		Meta: append(pdfFilterMeta(filters),
+			pdfMeta{"Records", fmt.Sprint(len(rows))},
+			pdfMeta{"Generated (UTC)", generatedAt.UTC().Format("2 Jan 2006 15:04")}),
+		Columns: []pdfColumn{
+			{Label: "Session ID", Kind: pdfID},
+			{Label: "User"},
+			{Label: "Machine"},
+			{Label: "Remote user"},
+			{Label: "Source", Kind: pdfEnum},
+			{Label: "Started (UTC)", Kind: pdfTime},
+			{Label: "Ended (UTC)", Kind: pdfTime},
+			{Label: "Status", Kind: pdfEnum},
+		},
+		Rows:  cells,
+		Empty: "No sessions match these filters.",
+	}, generatedAt)
 }
 
 func renderAuditPDF(rows []auditReportRow, filters map[string]string, generatedAt time.Time) ([]byte, error) {
-	pdf := fpdf.New("L", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Arial", "B", 14)
-	pdf.Cell(0, 8, "Orion Belt Audit Report")
-	pdf.Ln(9)
-
-	pdf.SetFont("Arial", "", 9)
-	pdf.Cell(0, 6, fmt.Sprintf("Generated at: %s UTC", generatedAt.Format("2006-01-02 15:04:05")))
-	pdf.Ln(5)
-	if len(filters) > 0 {
-		pdf.Cell(0, 6, "Filters: "+formatFilters(filters))
-		pdf.Ln(5)
+	cells := make([][]string, len(rows))
+	for i, r := range rows {
+		cells[i] = []string{r.Timestamp, r.Username, r.Action, r.Resource, r.IPAddress, formatAuditMetadata(r.Metadata)}
 	}
-	pdf.Cell(0, 6, fmt.Sprintf("Records: %d", len(rows)))
-	pdf.Ln(8)
-
-	headers := []string{"Timestamp", "User", "Action", "Resource", "IP", "Metadata"}
-	widths := []float64{36, 28, 45, 58, 28, 90}
-	writePDFHeader(pdf, headers, widths)
-	pdf.SetFont("Arial", "", 8)
-
-	for _, r := range rows {
-		if pdf.GetY() > 190 {
-			pdf.AddPage()
-			writePDFHeader(pdf, headers, widths)
-			pdf.SetFont("Arial", "", 8)
-		}
-		metaJSON, _ := json.Marshal(r.Metadata)
-		vals := []string{
-			truncateForPDF(r.Timestamp, 20),
-			truncateForPDF(r.Username, 14),
-			truncateForPDF(r.Action, 24),
-			truncateForPDF(r.Resource, 30),
-			truncateForPDF(r.IPAddress, 20),
-			truncateForPDF(string(metaJSON), 64),
-		}
-		for i, v := range vals {
-			pdf.CellFormat(widths[i], 6, v, "1", 0, "L", false, 0, "")
-		}
-		pdf.Ln(-1)
-	}
-
-	var out bytes.Buffer
-	if err := pdf.Output(&out); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return renderReportPDF(pdfReport{
+		Title:       "Audit report",
+		Description: "Audit log entries that match the filters below, newest first.",
+		Meta: append(pdfFilterMeta(filters),
+			pdfMeta{"Records", fmt.Sprint(len(rows))},
+			pdfMeta{"Generated (UTC)", generatedAt.UTC().Format("2 Jan 2006 15:04")}),
+		Columns: []pdfColumn{
+			{Label: "Time (UTC)", Kind: pdfTime},
+			{Label: "User"},
+			{Label: "Action"},
+			{Label: "Resource", Kind: pdfID},
+			{Label: "IP address"},
+			{Label: "Details", Kind: pdfID},
+		},
+		Rows:  cells,
+		Empty: "No audit entries match these filters.",
+	}, generatedAt)
 }
 
-func writePDFHeader(pdf *fpdf.Fpdf, headers []string, widths []float64) {
-	pdf.SetFont("Arial", "B", 9)
-	for i, h := range headers {
-		pdf.CellFormat(widths[i], 7, h, "1", 0, "L", false, 0, "")
+// formatAuditMetadata prints metadata as "key: value" pairs in key order,
+// which reads better on paper than JSON.
+func formatAuditMetadata(m map[string]interface{}) string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
 	}
-	pdf.Ln(-1)
-}
-
-func truncateForPDF(s string, max int) string {
-	if max <= 0 || len(s) <= max {
-		return s
-	}
-	if max <= 3 {
-		return s[:max]
-	}
-	return s[:max-3] + "..."
-}
-
-func formatFilters(filters map[string]string) string {
-	if len(filters) == 0 {
-		return "none"
-	}
-	parts := make([]string, 0, len(filters))
-	for _, key := range []string{"status", "action", "actor", "q", "limit"} {
-		if v, ok := filters[key]; ok {
-			parts = append(parts, fmt.Sprintf("%s=%s", key, v))
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		v := m[k]
+		var s string
+		switch t := v.(type) {
+		case string:
+			s = t
+		case nil:
+			s = "none"
+		default:
+			b, _ := json.Marshal(t)
+			s = string(b)
 		}
+		parts = append(parts, k+": "+s)
 	}
-	if len(parts) == 0 {
-		for k, v := range filters {
-			parts = append(parts, fmt.Sprintf("%s=%s", k, v))
-		}
-	}
-	return strings.Join(parts, ", ")
+	return strings.Join(parts, "; ")
 }
