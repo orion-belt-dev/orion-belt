@@ -97,6 +97,9 @@ type notificationPrefsResponse struct {
 	*common.NotificationPrefs
 	AllowedChannels []string            `json:"allowed_channels"`
 	MandatoryEvents map[string][]string `json:"mandatory_events,omitempty"`
+	// KnownEvents lists every event type a preference can name, so a client
+	// can offer them as choices without the admin-only policy endpoint.
+	KnownEvents []string `json:"known_events"`
 	// Adjusted reports that the submitted preferences were corrected to fit
 	// the policy, so the UI can tell the user why what they saved differs
 	// from what they sent.
@@ -107,6 +110,7 @@ func (s *APIServer) newPrefsResponse(prefs *common.NotificationPrefs, policy *co
 	resp := notificationPrefsResponse{
 		NotificationPrefs: prefs,
 		AllowedChannels:   policy.EffectiveAllowedChannels(),
+		KnownEvents:       notify.KnownEventTypes(),
 		Adjusted:          adjusted,
 	}
 	mandatory := map[string][]string{}

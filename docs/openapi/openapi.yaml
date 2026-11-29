@@ -2813,6 +2813,10 @@ components:
               type: array
               items: { type: string, enum: [in_app, email] }
               description: Channels this user may enable, expanded from the policy
+            known_events:
+              type: array
+              items: { type: string }
+              description: Every event type event_types can name
             mandatory_events:
               type: object
               additionalProperties:
