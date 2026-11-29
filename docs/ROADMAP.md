@@ -2,7 +2,7 @@
 
 ## Current Status
 
-**Version:** v1.5.0 (released 2026-11-15)
+**Version:** v1.6.0
 **Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags. Identity providers (OIDC first), the secrets vault and the database gateway are next.
 
 ## Unreleased on `master`
@@ -18,6 +18,8 @@ Nothing yet.
 | v1.3.0 / v1.3.1 | Capability catalog UI (#57), CLI coverage for new endpoints (#64), auth/authz/proxy hardening, terminal resize fix (#103), packages for every Linux distro and clients for every OS, pkgs.orion-belt.dev |
 | v1.4.0 | Compliance reports SOC2/ISO 27001/PCI (#47–#49), explain-access (#59), risk signals and auto-approve/escalate policy (#40, #41), anomaly flags (#45), recording compression (#69), break-glass admin (#17), integration suites (#73), RDP/VNC tunnel (#29), JIT Kubernetes RoleBindings (#37–#39), reports for non-SSH protocols (#54) |
 | v1.5.0 | Python and TypeScript SDKs for every `/api/v1` endpoint (PR #155, #161), agent remote management: reload, drain, update (#71), permission editor with bulk grants and effective access (#70), standardised API errors (#66), tunnels survive network drops, fixes from a security audit by maintainer Mohamed Zrouga and Alex McHugh (PR #150), relicensed to AGPL-3.0-only, SLSA level 3 provenance and attestations for every release file and image |
+| v1.5.1 | Server package installs on Fedora Atomic and CoreOS (rpm-ostree) (#193) |
+| v1.6.0 | Add agent onboards Kubernetes clusters and RDP/VNC relays (#195, #198), notification settings rework (#197), readable PDF compliance reports (#194) |
 
 ## Open work
 
@@ -362,5 +364,5 @@ Helpful directions right now:
 
 Tags and merged PRs are the history. **v1.0.0** is the first release we call stable SSH PAM (API notes + ops docs + smoke). Open GitHub issues (FR-x.y) are the source of truth for planned work; this file summarises them.
 
-**Last updated:** 2026-11-26  
+**Last updated:** 2026-11-29  
 **Maintainer:** Mohamed Zrouga ([@zrougamed](https://github.com/zrougamed))
