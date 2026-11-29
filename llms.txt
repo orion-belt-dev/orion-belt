@@ -1,6 +1,6 @@
 # Orion Belt
 
-> Orion Belt is an open source (GNU AGPL v3.0), self-hosted SSH access gateway with privileged access management (PAM) workflows. Agents on target machines dial out to the gateway over reverse SSH, so targets need no inbound port. It provides per-machine grants, just-in-time access requests with approval, session recording and live watch, MFA (TOTP and WebAuthn), relationship-based access control (ReBAC, optional OpenFGA), an optional SSH certificate authority, RDP/VNC tunnels, just-in-time Kubernetes RoleBindings, compliance reports, and Python, TypeScript and Go SDKs. Current version: 1.5.0 (released 2026-11-15).
+> Orion Belt is an open source (GNU AGPL v3.0), self-hosted SSH access gateway with privileged access management (PAM) workflows. Agents on target machines dial out to the gateway over reverse SSH, so targets need no inbound port. It provides per-machine grants, just-in-time access requests with approval, session recording and live watch, MFA (TOTP and WebAuthn), relationship-based access control (ReBAC, optional OpenFGA), an optional SSH certificate authority, RDP/VNC tunnels, just-in-time Kubernetes RoleBindings, compliance reports, and Python, TypeScript and Go SDKs. Current version: 1.6.0.
 
 Key facts:
 
@@ -53,6 +53,7 @@ Key facts:
 
 ## Releases
 
+- [Orion Belt 1.6](https://orion-belt.dev/blog/orion-belt-v1-6): Kubernetes clusters and RDP/VNC relays from Add agent, notification settings, readable PDF reports
 - [Orion Belt 1.5](https://orion-belt.dev/blog/orion-belt-v1-5): SDKs, agent remote management, bulk grants, security audit fixes, AGPL, provenance
 - [Orion Belt is now AGPL v3.0](https://orion-belt.dev/blog/orion-belt-agpl)
 - [Orion Belt 1.4](https://orion-belt.dev/blog/orion-belt-v1-4): RDP, VNC, Kubernetes, compliance reports, risk signals

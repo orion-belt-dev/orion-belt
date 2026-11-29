@@ -4,10 +4,66 @@
         <title>Orion Belt Blog</title>
         <link>https://orion-belt.dev/blog</link>
         <description>Orion Belt Blog</description>
-        <lastBuildDate>Sat, 28 Nov 2026 14:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Sun, 29 Nov 2026 15:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
+        <item>
+            <title><![CDATA[Orion Belt 1.6 — clusters and remote desktops from Add agent]]></title>
+            <link>https://orion-belt.dev/blog/orion-belt-v1-6</link>
+            <guid>https://orion-belt.dev/blog/orion-belt-v1-6</guid>
+            <pubDate>Sun, 29 Nov 2026 15:00:00 GMT</pubDate>
+            <description><![CDATA[Orion Belt 1.6 onboards Kubernetes clusters with one generated manifest, sets RDP and VNC relays when an agent is registered, reworks notification settings, and prints PDF compliance reports in full.]]></description>
+            <content:encoded><![CDATA[<p><strong>Orion Belt 1.6</strong> brings Kubernetes clusters and remote desktops into the
+console's <strong>Add agent</strong> page, reworks notification settings, and makes PDF
+compliance reports readable.</p>
+<!-- -->
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-cluster-in-one-manifest">A cluster in one manifest<a href="https://orion-belt.dev/blog/orion-belt-v1-6#a-cluster-in-one-manifest" class="hash-link" aria-label="Direct link to A cluster in one manifest" title="Direct link to A cluster in one manifest" translate="no">​</a></h2>
+<p>Connecting a cluster used to mean registering a machine, copying its private
+key out of a shell script, creating a Secret and editing the agent manifest by
+hand. <strong>Add agent</strong> now asks what you are connecting. Choose <strong>Kubernetes
+cluster</strong>, give it a name, and the gateway returns one manifest: the
+<code>orion-belt</code> namespace, a Secret with the agent's key, and the agent's
+ServiceAccount, RBAC and Deployment with the gateway address filled in.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">kubectl apply </span><span class="token parameter variable" style="color:#36acaa">-f</span><span class="token plain"> orion-belt-agent-prod-eu.yaml </span><span class="token operator" style="color:#393A34">&amp;&amp;</span><span class="token plain"> </span><span class="token function" style="color:#d73a49">rm</span><span class="token plain"> orion-belt-agent-prod-eu.yaml</span><br></div></code></pre></div></div>
+<p>Access then works as before: a <code>k8s</code> grant becomes a RoleBinding for the
+namespace and role it names, and the binding is removed when the grant ends.
+See <a class="" href="https://orion-belt.dev/docs/guides/kubernetes">Kubernetes</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="remote-desktops-at-install-time">Remote desktops at install time<a href="https://orion-belt.dev/blog/orion-belt-v1-6#remote-desktops-at-install-time" class="hash-link" aria-label="Direct link to Remote desktops at install time" title="Direct link to Remote desktops at install time" translate="no">​</a></h2>
+<p>For a Linux host, <strong>Add agent</strong> has a <strong>Remote desktop</strong> section. For RDP and
+VNC separately, the agent relays to the host itself, to another machine on its
+network, or not at all. Pointing RDP at a Windows machine's address is how a
+Windows desktop is reached today, through a Linux agent next to it. The
+install script writes the choice into the agent's config. See
+<a class="" href="https://orion-belt.dev/docs/guides/rdp-vnc">RDP and VNC</a>.</p>
+<p>After registering a host or a cluster, the page lists what to do next, with
+the commands to copy: run the script or apply the manifest, wait for the
+agent, grant access, connect.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="notification-settings">Notification settings<a href="https://orion-belt.dev/blog/orion-belt-v1-6#notification-settings" class="hash-link" aria-label="Direct link to Notification settings" title="Direct link to Notification settings" translate="no">​</a></h2>
+<p>Under <strong>Security</strong> → <strong>Notifications</strong>, each person turns channels on or off
+and chooses between every event and a short checklist. Events an admin
+requires show as locked. Email to a person's own address is marked as not
+available yet, rather than being a switch that did nothing. See
+<a class="" href="https://orion-belt.dev/docs/guides/user-management#notification-settings">Notification settings</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pdf-reports-that-print-every-value">PDF reports that print every value<a href="https://orion-belt.dev/blog/orion-belt-v1-6#pdf-reports-that-print-every-value" class="hash-link" aria-label="Direct link to PDF reports that print every value" title="Direct link to PDF reports that print every value" translate="no">​</a></h2>
+<p>In the SOC 2 access report's PDF, event IDs printed over the timestamp next to
+them. All PDF reports now size their columns to the content and wrap long
+values, start with a one-line summary, highlight sessions with no recorded
+approval, grant or role, and number their pages. See
+<a class="" href="https://orion-belt.dev/docs/guides/compliance-reports#pdf-layout">Compliance reports</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="also-in-16">Also in 1.6<a href="https://orion-belt.dev/blog/orion-belt-v1-6#also-in-16" class="hash-link" aria-label="Direct link to Also in 1.6" title="Direct link to Also in 1.6" translate="no">​</a></h2>
+<p>Admins and operators manage machines from <strong>Agents</strong>, which lists the same
+machines with their tunnel state and actions, so the separate <strong>Machines</strong>
+page is no longer in their menu. The Python and TypeScript SDKs 1.1.0 carry
+the new API fields. The
+<a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.6.0" target="_blank" rel="noopener noreferrer" class="">release notes</a>
+list everything, and the <a class="" href="https://orion-belt.dev/#demo">homepage</a> has a three-minute walkthrough of
+the console.</p>]]></content:encoded>
+            <category>Kubernetes</category>
+            <category>RDP and VNC</category>
+            <category>Compliance</category>
+            <category>Self-hosted</category>
+        </item>
         <item>
             <title><![CDATA[Orion Belt v1.5.1 — installs on Fedora Atomic]]></title>
             <link>https://orion-belt.dev/blog/orion-belt-v1-5-1</link>
@@ -1351,42 +1407,6 @@ write to. A gateway does this by design.</p>
             <category>Self-hosted</category>
             <category>Ops</category>
             <category>PAM</category>
-        </item>
-        <item>
-            <title><![CDATA[Lessons learned building a self-hosted SSH PAM gateway]]></title>
-            <link>https://orion-belt.dev/blog/lessons-building-self-hosted-pam</link>
-            <guid>https://orion-belt.dev/blog/lessons-building-self-hosted-pam</guid>
-            <pubDate>Fri, 26 Jun 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Practical lessons from building Orion Belt — access control vs audit, UX for JIT, reverse tunnel tradeoffs, licensing honesty, and keeping a 10-minute install path sacred.]]></description>
-            <content:encoded><![CDATA[<p>Orion Belt v1.0 is our line in the sand for a stable <strong>self-hosted SSH PAM</strong> slice. These are the lessons that shaped it — useful if you are building similar infrastructure or evaluating whether our tradeoffs match yours.</p>
-<!-- -->
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="1-access-control-is-easy-compared-to-audit">1. Access control is easy compared to audit<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#1-access-control-is-easy-compared-to-audit" class="hash-link" aria-label="Direct link to 1. Access control is easy compared to audit" title="Direct link to 1. Access control is easy compared to audit" translate="no">​</a></h2>
-<p>ReBAC graphs are approachable. Faithful, replayable, retainable <strong>session recordings</strong> are not. Budget engineering time accordingly. Deep dive: <a class="" href="https://orion-belt.dev/blog/session-recording-is-hard">Session recording is hard</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="2-ux-beats-feature-count-for-jit">2. UX beats feature count for JIT<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#2-ux-beats-feature-count-for-jit" class="hash-link" aria-label="Direct link to 2. UX beats feature count for JIT" title="Direct link to 2. UX beats feature count for JIT" translate="no">​</a></h2>
-<p>If temporary access takes longer than sharing a key, standing keys win. ChatOps approvals and a short CLI/UI path matter more than a twelfth policy DSL. See <a class="" href="https://orion-belt.dev/blog/jit-access-approvals">JIT access</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="3-reverse-tunnels-move-risk-they-dont-delete-it">3. Reverse tunnels move risk; they don’t delete it<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#3-reverse-tunnels-move-risk-they-dont-delete-it" class="hash-link" aria-label="Direct link to 3. Reverse tunnels move risk; they don’t delete it" title="Direct link to 3. Reverse tunnels move risk; they don’t delete it" translate="no">​</a></h2>
-<p>Agents dialing out remove inbound SSH on targets and concentrate trust on the gateway. Harden the gateway like a directory service. Explained in <a class="" href="https://orion-belt.dev/blog/why-reverse-ssh-agents">Why reverse SSH agents</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="4-optional-complexity-must-stay-optional">4. Optional complexity must stay optional<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#4-optional-complexity-must-stay-optional" class="hash-link" aria-label="Direct link to 4. Optional complexity must stay optional" title="Direct link to 4. Optional complexity must stay optional" translate="no">​</a></h2>
-<p>SSH CA, OpenFGA, and WebAuthn are valuable. None of them should block the first recorded session. Optional flags exist so labs stay fast (<a class="" href="https://orion-belt.dev/blog/optional-ssh-ca">SSH CA</a>, <a class="" href="https://orion-belt.dev/blog/mfa-webauthn-ssh">MFA</a>).</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="5-license-clarity-is-a-security-feature">5. License clarity is a security feature<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#5-license-clarity-is-a-security-feature" class="hash-link" aria-label="Direct link to 5. License clarity is a security feature" title="Direct link to 5. License clarity is a security feature" translate="no">​</a></h2>
-<p>People evaluating PAM software are professionally paranoid. Commons Clause disclosed early builds trust even when it loses some adopters. <a class="" href="https://orion-belt.dev/blog/commons-clause-honesty">License FAQ</a>.</p>
-<p>Update, November 2026: in 1.5.0 we moved to the AGPL v3.0, an OSI-approved license. <a class="" href="https://orion-belt.dev/blog/orion-belt-agpl">Why</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="6-protect-the-10-minute-path-like-an-api">6. Protect the 10-minute path like an API<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#6-protect-the-10-minute-path-like-an-api" class="hash-link" aria-label="Direct link to 6. Protect the 10-minute path like an API" title="Direct link to 6. Protect the 10-minute path like an API" translate="no">​</a></h2>
-<p>Every feature PR should ask: did we break <code>docker-quickstart</code> → agent → Sessions? If yes, fix or document before merge. <a class="" href="https://orion-belt.dev/blog/ten-minute-install-path">Install path design</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="7-say-no-to-protocol-sprawl-in-v1">7. Say no to protocol sprawl in v1<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#7-say-no-to-protocol-sprawl-in-v1" class="hash-link" aria-label="Direct link to 7. Say no to protocol sprawl in v1" title="Direct link to 7. Say no to protocol sprawl in v1" translate="no">​</a></h2>
-<p>Kubernetes and database proxies are real needs. Shipping a mediocre version of each would dilute the SSH promise. Roadmap honesty &gt; checkbox theater. Comparison mindset: <a class="" href="https://orion-belt.dev/blog/orion-belt-vs-teleport">vs Teleport</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="8-dual-packaging-is-worth-it">8. Dual packaging is worth it<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#8-dual-packaging-is-worth-it" class="hash-link" aria-label="Direct link to 8. Dual packaging is worth it" title="Direct link to 8. Dual packaging is worth it" translate="no">​</a></h2>
-<p>Docker converts; packages retain. <a class="" href="https://orion-belt.dev/blog/linux-packages-and-labs">Packages and labs</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-we-want-next-from-the-community">What we want next from the community<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#what-we-want-next-from-the-community" class="hash-link" aria-label="Direct link to What we want next from the community" title="Direct link to What we want next from the community" translate="no">​</a></h2>
-<p>Sharp issues from people who <strong>deployed</strong> something — not drive-by feature wishes. If that is you: <a class="" href="https://orion-belt.dev/blog/looking-for-early-operators">early operators</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
-<ul>
-<li class=""><a class="" href="https://orion-belt.dev/blog/announcing-orion-belt">Announcing Orion Belt</a></li>
-<li class=""><a href="https://discord.gg/w62S8jxTHJ" target="_blank" rel="noopener noreferrer" class="">Discord</a> · <a href="https://github.com/orion-belt-dev/orion-belt" target="_blank" rel="noopener noreferrer" class="">GitHub</a></li>
-</ul>]]></content:encoded>
-            <category>PAM</category>
-            <category>Architecture</category>
-            <category>Ops</category>
         </item>
     </channel>
 </rss>
