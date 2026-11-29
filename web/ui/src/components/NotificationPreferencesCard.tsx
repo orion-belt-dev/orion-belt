@@ -196,7 +196,7 @@ export function NotificationPreferencesCard() {
               Email <span className="pill">Not available yet</span>
             </span>
             <span className="pref-detail" id="notif-email-detail">
-              The gateway does not send email yet. Use the console, or a chat plugin your administrator sets up.
+              Email to your own address is not sent yet. Administrators can send event emails to a team address with the email plugin.
             </span>
           </div>
           <Switch checked={false} disabled onChange={() => undefined} labelledBy="notif-email-label" describedBy="notif-email-detail" />
