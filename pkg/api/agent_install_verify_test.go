@@ -16,7 +16,7 @@ import (
 
 func TestBuildAgentInstallScript_VerifiesEveryDownload(t *testing.T) {
 	for _, osID := range []string{"debian", "rhel", "suse", "alpine", "arch", "linux"} {
-		script := buildAgentInstallScript(osID, "a1", "gw", 2222, "http://pkg", "1.4.0", "KEY", "", "", nil, false)
+		script := buildAgentInstallScript(osID, "a1", "gw", 2222, "http://pkg", "1.4.0", "KEY", "", "", nil, false, nil)
 
 		if !strings.Contains(script, `ORION_RELEASE_FPR="`+keys.ReleaseFingerprint()+`"`) {
 			t.Errorf("%s: release fingerprint not pinned", osID)
@@ -42,11 +42,11 @@ func TestBuildAgentInstallScript_VerifiesEveryDownload(t *testing.T) {
 }
 
 func TestBuildAgentInstallScript_UnsignedBuildIsExplicit(t *testing.T) {
-	signed := buildAgentInstallScript("suse", "a1", "gw", 2222, "http://pkg", "1.4.0", "KEY", "", "", nil, false)
+	signed := buildAgentInstallScript("suse", "a1", "gw", 2222, "http://pkg", "1.4.0", "KEY", "", "", nil, false, nil)
 	if !strings.Contains(signed, "ORION_ALLOW_UNSIGNED_BUILD=0") || strings.Contains(signed, "ZYPPER_UNSIGNED=--allow-unsigned-rpm") {
 		t.Error("default script accepts unsigned packages")
 	}
-	unsigned := buildAgentInstallScript("suse", "a1", "gw", 2222, "http://pkg", "1.4.0", "KEY", "", "", nil, true)
+	unsigned := buildAgentInstallScript("suse", "a1", "gw", 2222, "http://pkg", "1.4.0", "KEY", "", "", nil, true, nil)
 	for _, want := range []string{"ORION_ALLOW_UNSIGNED_BUILD=1", "ZYPPER_UNSIGNED=--allow-unsigned-rpm", "WARNING: this installer accepts unsigned", `zypper -n install $ZYPPER_UNSIGNED`} {
 		if !strings.Contains(unsigned, want) {
 			t.Errorf("unsigned build script missing %q", want)
@@ -86,14 +86,14 @@ func TestReleaseKeyMatchesFingerprintFile(t *testing.T) {
 // verifyHarness runs the script's verification functions under bash against
 // a local package base, with a throwaway key standing in for the release key.
 type verifyHarness struct {
-	t        *testing.T
-	bash     string
-	gnupg    string // keyring holding the test signing keys
-	work     string
-	files    map[string][]byte // served by the package base
-	srv      *httptest.Server
-	trusted  string // fingerprint the script pins
-	pubKey   string
+	t       *testing.T
+	bash    string
+	gnupg   string // keyring holding the test signing keys
+	work    string
+	files   map[string][]byte // served by the package base
+	srv     *httptest.Server
+	trusted string // fingerprint the script pins
+	pubKey  string
 }
 
 func newVerifyHarness(t *testing.T) *verifyHarness {

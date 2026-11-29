@@ -485,7 +485,9 @@ class PluginConfigResult(TypedDict, total=False):
 
 
 class AgentInstallScriptResponse(TypedDict, total=False):
-    script: str
+    target: str  # "host" or "kubernetes"
+    script: str  # host target
+    manifest: str  # kubernetes target
     machine_id: str
     user_id: str
     agent_name: str
@@ -652,6 +654,9 @@ class AgentInstallScriptRequest(TypedDict, total=False):
     hostname: str
     port: int
     tags: dict[str, str]
+    # "host" (default, shell script) or "kubernetes" (manifest; os and
+    # package_base_url are then not needed).
+    target: str
     os: str
     gateway_host: str
     gateway_port: int
@@ -660,6 +665,8 @@ class AgentInstallScriptRequest(TypedDict, total=False):
     # Accept packages the release key did not sign (local snapshot builds).
     # The server audits it.
     allow_unsigned_build: bool
+    # Host agents only: {"rdp": "host:port" | "off", "vnc": ...}.
+    tunnels: dict[str, str]
 
 
 class RegisterAgentRequest(TypedDict, total=False):

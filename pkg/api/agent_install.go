@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,15 +18,23 @@ import (
 
 // AgentInstallScriptRequest builds a one-shot install+join script for a new agent.
 type AgentInstallScriptRequest struct {
-	Name           string            `json:"name" binding:"required"`
-	Hostname       string            `json:"hostname"`
-	Port           int               `json:"port"`
-	Tags           map[string]string `json:"tags"`
-	OS             string            `json:"os" binding:"required"` // debian | rhel | suse | alpine | linux
-	GatewayHost    string            `json:"gateway_host" binding:"required"`
-	GatewayPort    int               `json:"gateway_port"`
-	PackageBaseURL string            `json:"package_base_url" binding:"required"`
-	Version        string            `json:"version"`
+	Name     string            `json:"name" binding:"required"`
+	Hostname string            `json:"hostname"`
+	Port     int               `json:"port"`
+	Tags     map[string]string `json:"tags"`
+	// Target is "host" (the default: a shell script for a Linux machine) or
+	// "kubernetes" (a manifest for an in-cluster agent).
+	Target string `json:"target"`
+	// OS and PackageBaseURL are required for a host target.
+	OS             string `json:"os"` // debian | rhel | suse | alpine | arch | linux
+	GatewayHost    string `json:"gateway_host" binding:"required"`
+	GatewayPort    int    `json:"gateway_port"`
+	PackageBaseURL string `json:"package_base_url"`
+	Version        string `json:"version"`
+	// Tunnels sets where a host agent relays RDP and VNC: "host:port", or
+	// "off" to refuse the protocol. A protocol left out keeps the agent's
+	// default, the service on its own host.
+	Tunnels map[string]string `json:"tunnels"`
 	// AllowUnsignedBuild lets the script install a local snapshot build that
 	// the release key did not sign (make packages && make serve-packages).
 	// It is audited and the script warns on every unverified step.
@@ -34,7 +43,10 @@ type AgentInstallScriptRequest struct {
 
 // AgentInstallScriptResponse is returned to the UI for copy/paste on the target host.
 type AgentInstallScriptResponse struct {
-	Script    string `json:"script"`
+	Target string `json:"target"`
+	// Script is set for a host target, Manifest for a kubernetes target.
+	Script    string `json:"script,omitempty"`
+	Manifest  string `json:"manifest,omitempty"`
 	MachineID string `json:"machine_id"`
 	UserID    string `json:"user_id"`
 	AgentName string `json:"agent_name"`
@@ -70,8 +82,30 @@ func (s *APIServer) generateAgentInstallScript(c *gin.Context) {
 	if gwPort <= 0 {
 		gwPort = 2222
 	}
+	target := strings.ToLower(strings.TrimSpace(req.Target))
+	switch target {
+	case "", agentTargetHost:
+		target = agentTargetHost
+	case agentTargetKubernetes:
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "target must be host or kubernetes"})
+		return
+	}
+	tunnels, err := validateAgentTunnels(req.Tunnels)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if target == agentTargetKubernetes && len(tunnels) > 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tunnels apply to host agents only"})
+		return
+	}
 	osID := strings.ToLower(strings.TrimSpace(req.OS))
+	if target == agentTargetKubernetes {
+		osID = agentTargetKubernetes
+	}
 	switch osID {
+	case agentTargetKubernetes:
 	case "debian", "ubuntu", "rhel", "rocky", "centos", "fedora", "suse", "opensuse", "alpine", "arch", "archlinux", "linux", "generic":
 		switch osID {
 		case "archlinux":
@@ -91,7 +125,7 @@ func (s *APIServer) generateAgentInstallScript(c *gin.Context) {
 	}
 
 	pkgBase := strings.TrimRight(strings.TrimSpace(req.PackageBaseURL), "/")
-	if pkgBase == "" {
+	if pkgBase == "" && target == agentTargetHost {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "package_base_url required"})
 		return
 	}
@@ -179,37 +213,80 @@ func (s *APIServer) generateAgentInstallScript(c *gin.Context) {
 		}
 	}
 
-	script := buildAgentInstallScript(osID, name, gwHost, gwPort, pkgBase, ver, privPEM, hostCertLine, hostCAPublicKey, tags, req.AllowUnsignedBuild)
+	resp := AgentInstallScriptResponse{
+		Target:        target,
+		MachineID:     machine.ID,
+		UserID:        agentUserID,
+		AgentName:     name,
+		PublicKey:     pubKey,
+		Filename:      fmt.Sprintf("orion-belt-install-%s.sh", name),
+		Message:       "Agent registered. Run the script on the target host as root.",
+		UnsignedBuild: req.AllowUnsignedBuild,
+	}
+	if target == agentTargetKubernetes {
+		resp.Manifest = buildKubernetesAgentManifest(name, gwHost, gwPort, ver, privPEM, hostCertLine, tags)
+		resp.Filename = fmt.Sprintf("orion-belt-agent-%s.yaml", name)
+		resp.Message = "Agent registered. Apply the manifest to the cluster with kubectl, then delete the file: it holds the agent's private key."
+		resp.UnsignedBuild = false
+	} else {
+		resp.Script = buildAgentInstallScript(osID, name, gwHost, gwPort, pkgBase, ver, privPEM, hostCertLine, hostCAPublicKey, tags, req.AllowUnsignedBuild, tunnels)
+		if req.AllowUnsignedBuild {
+			resp.Message = "Agent registered. This script may install packages the release key did not sign: use it only with a local build you trust. Run it on the target host as root."
+		}
+	}
 
 	uid, _ := c.Get("user_id")
 	uidStr, _ := uid.(string)
-	s.recordAudit(c, "agent.install_script", "machine:"+machine.ID, map[string]interface{}{
-		"agent_name": name,
-		"os":         osID,
+	meta := map[string]interface{}{
+		"agent_name":           name,
+		"target":               target,
+		"os":                   osID,
 		"user_id":              uidStr,
 		"ssh_ca":               s.ca != nil,
 		"package_base_url":     pkgBase,
 		"version":              ver,
-		"allow_unsigned_build": req.AllowUnsignedBuild,
-	})
-	message := "Agent registered. Run the script on the target host as root."
-	if req.AllowUnsignedBuild {
-		message = "Agent registered. This script may install packages the release key did not sign: use it only with a local build you trust. Run it on the target host as root."
+		"allow_unsigned_build": resp.UnsignedBuild,
 	}
+	if len(tunnels) > 0 {
+		meta["tunnels"] = tunnels
+	}
+	s.recordAudit(c, "agent.install_script", "machine:"+machine.ID, meta)
 
-	c.JSON(http.StatusCreated, AgentInstallScriptResponse{
-		Script:    script,
-		MachineID: machine.ID,
-		UserID:    agentUserID,
-		AgentName: name,
-		PublicKey: pubKey,
-		Filename:      fmt.Sprintf("orion-belt-install-%s.sh", name),
-		Message:       message,
-		UnsignedBuild: req.AllowUnsignedBuild,
-	})
+	c.JSON(http.StatusCreated, resp)
 }
 
-func buildAgentInstallScript(osID, name, gwHost string, gwPort int, pkgBase, ver, privPEM, hostCertLine, hostCAPublicKey string, tags map[string]string, allowUnsigned bool) string {
+const (
+	agentTargetHost       = "host"
+	agentTargetKubernetes = "kubernetes"
+)
+
+// validateAgentTunnels checks the RDP/VNC relay addresses for a host agent.
+// The values are written into agent.yaml, so anything but a plain host:port
+// or "off" is refused.
+func validateAgentTunnels(in map[string]string) (map[string]string, error) {
+	out := map[string]string{}
+	for proto, addr := range in {
+		proto = strings.ToLower(strings.TrimSpace(proto))
+		addr = strings.TrimSpace(addr)
+		if proto != common.AccessTypeRDP && proto != common.AccessTypeVNC {
+			return nil, fmt.Errorf("tunnels: %q is not rdp or vnc", proto)
+		}
+		if addr == "" {
+			continue
+		}
+		if addr != "off" {
+			host, port, err := net.SplitHostPort(addr)
+			n, perr := strconv.Atoi(port)
+			if err != nil || host == "" || perr != nil || n < 1 || n > 65535 || strings.ContainsAny(host, " \t\n\"'\\") {
+				return nil, fmt.Errorf("tunnels: %s address %q must be host:port or off", proto, addr)
+			}
+		}
+		out[proto] = addr
+	}
+	return out, nil
+}
+
+func buildAgentInstallScript(osID, name, gwHost string, gwPort int, pkgBase, ver, privPEM, hostCertLine, hostCAPublicKey string, tags map[string]string, allowUnsigned bool, tunnels map[string]string) string {
 	var tagLines strings.Builder
 	wrote := false
 	for k, v := range tags {
@@ -234,13 +311,23 @@ func buildAgentInstallScript(osID, name, gwHost string, gwPort int, pkgBase, ver
 		authBody += fmt.Sprintf("  host_ca_public_key: %q\n", strings.TrimSpace(hostCAPublicKey))
 	}
 
+	var tunnelLines strings.Builder
+	for _, proto := range []string{common.AccessTypeRDP, common.AccessTypeVNC} {
+		if addr, ok := tunnels[proto]; ok {
+			if tunnelLines.Len() == 0 {
+				tunnelLines.WriteString("  tunnels:\n")
+			}
+			tunnelLines.WriteString(fmt.Sprintf("    %s: %q\n", proto, addr))
+		}
+	}
+
 	yamlBody := fmt.Sprintf(`server:
   host: %q
   port: %d
 agent:
   name: %q
   tags:
-%s%s`, gwHost, gwPort, name, tagLines.String(), authBody)
+%s%s%s`, gwHost, gwPort, name, tagLines.String(), tunnelLines.String(), authBody)
 
 	var b strings.Builder
 	b.WriteString("#!/usr/bin/env bash\n")

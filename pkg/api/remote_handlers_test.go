@@ -668,6 +668,39 @@ func TestAgentInstallScript(t *testing.T) {
 	if !e.audited("agent.install_script") {
 		t.Error("install script not audited")
 	}
+
+	// A cluster agent needs neither an OS nor a package site, and gets a
+	// manifest instead of a script.
+	e.expect(e.do("POST", path, e.adminKey, body("name", "x1", "target", "vm")), 400)
+	e.expect(e.do("POST", path, e.adminKey, body("name", "x2", "os", "")), 400)
+	e.expect(e.do("POST", path, e.adminKey, body("name", "x3", "tunnels", map[string]string{"rdp": "nope"})), 400)
+	e.expect(e.do("POST", path, e.adminKey, map[string]any{"name": "x4", "target": "kubernetes", "gateway_host": "gw", "tunnels": map[string]string{"vnc": "off"}}), 400)
+	r = e.do("POST", path, e.adminKey, map[string]any{"name": "prod-eu", "target": "kubernetes", "gateway_host": "gw.example.com", "version": "1.5.1",
+		"allow_unsigned_build": true})
+	e.expect(r, 201)
+	var kube AgentInstallScriptResponse
+	r.json(t, &kube)
+	if kube.Target != "kubernetes" || kube.Script != "" || kube.UnsignedBuild || kube.Filename != "orion-belt-agent-prod-eu.yaml" ||
+		!strings.Contains(kube.Manifest, "agent_key-cert.pub") || !strings.Contains(kube.Manifest, "orion-belt-agent:1.5.1") {
+		t.Errorf("kubernetes install = %+v", kube)
+	}
+	if m, err := e.store.GetMachineByName(context.Background(), "prod-eu"); err != nil || m.Tags["os"] != "kubernetes" {
+		t.Errorf("cluster machine = %+v, %v", m, err)
+	}
+
+	// Remote desktop relays are written into the host agent's config and audited.
+	r = e.do("POST", path, e.adminKey, body("name", "win-gw", "tunnels", map[string]string{"rdp": "10.0.4.20:3389", "vnc": "off"}))
+	e.expect(r, 201)
+	var win AgentInstallScriptResponse
+	r.json(t, &win)
+	if win.Target != "host" || !strings.Contains(win.Script, `rdp: "10.0.4.20:3389"`) || !strings.Contains(win.Script, `vnc: "off"`) {
+		t.Errorf("tunnel install = %+v", win.Target)
+	}
+	for _, l := range e.auditLogsFor("agent.install_script") {
+		if l.Resource == "machine:"+win.MachineID && l.Metadata["tunnels"] == nil {
+			t.Errorf("tunnels not audited: %+v", l.Metadata)
+		}
+	}
 }
 
 // Deleting a key is scoped to its owner: another user gets the same 404 as

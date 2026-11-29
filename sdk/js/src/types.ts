@@ -472,7 +472,11 @@ export type PluginConfigResult = {
 };
 
 export type AgentInstallScriptResponse = {
+  target?: "host" | "kubernetes";
+  /** Host target. */
   script?: string;
+  /** Kubernetes target. */
+  manifest?: string;
   machine_id?: string;
   user_id?: string;
   agent_name?: string;
@@ -635,6 +639,8 @@ export type AgentInstallScriptRequest = {
   hostname?: string;
   port?: number;
   tags?: Record<string, string>;
+  /** "host" (default, shell script) or "kubernetes" (manifest; os and package_base_url are then not needed). */
+  target?: "host" | "kubernetes";
   os?: string;
   gateway_host?: string;
   gateway_port?: number;
@@ -642,6 +648,8 @@ export type AgentInstallScriptRequest = {
   version?: string;
   /** The server audits it. */
   allow_unsigned_build?: boolean;
+  /** Host agents only: where RDP and VNC are relayed, "host:port" or "off". */
+  tunnels?: { rdp?: string; vnc?: string };
 };
 
 export type RegisterAgentRequest = {
