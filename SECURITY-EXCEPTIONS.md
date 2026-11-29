@@ -41,3 +41,11 @@ Findings left in place, with a review date. Scanner ignore files are not used.
 - Why: reviewed 2026-11-03 without printing values; none is a credential. 42 are base64 data blobs (64-symbol alphabet, 1-1.5 KB) inside the built docs bundles under `assets/js/`; 17 are the test placeholder `0123456789abcdef…` and similar in `*_test.go`; 3 are "private keys" in `pkg/api/agent_install_test.go` history that do not parse as keys; 2 are a fake Slack-style string in `pkg/plugin/manager_test.go` that does not match the token format; 2 more are dummy test values. The ignore file lists exact fingerprints, so any new finding still fails the scan.
 - Owner: mdarguechi
 - Review by: 2027-02-01
+
+## Scorecard Pinned-Dependencies (SLSA generator)
+
+- File: `.github/workflows/release.yml`, job `provenance`
+- Check: OpenSSF Scorecard [Pinned-Dependencies](https://github.com/ossf/scorecard/blob/main/docs/checks.md#pinned-dependencies) (third-party action not pinned by hash), code scanning alert #26
+- Why: `slsa-framework/slsa-github-generator` builders and generators must be referenced by a full release tag (`@v2.1.0`), not a commit SHA, or `slsa-verifier` cannot verify the generator's ref and provenance verification fails ([upstream docs](https://github.com/slsa-framework/slsa-github-generator#referencing-slsa-builders-and-generators)). v2.1.0 is the latest release as of 2026-11-29. Every other action in the workflows is pinned by SHA.
+- Owner: mdarguechi
+- Review by: 2027-02-28
