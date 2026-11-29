@@ -118,9 +118,9 @@ export function SetupPage() {
         <p className="muted">
           A <strong>machine</strong> is the inventory record (name, hostname, tags) used for permissions and sessions. An{" "}
           <strong>agent</strong> is the process on that host that opens a reverse SSH tunnel to the gateway.{" "}
-          <Link to="/add-agent">Add agent</Link> creates both (registers the machine + install credentials).{" "}
-          <Link to="/agents">Agents</Link> manages tunnel lifecycle; <Link to="/machines">Machines</Link> is the quieter inventory view for
-          operators granting access.
+          <Link to="/add-agent">Add agent</Link> creates both: it registers the machine and gives you the install script,
+          or for a Kubernetes cluster, the manifest. <Link to="/agents">Agents</Link> lists every machine with its tunnel
+          state and lets you pause, restart, revoke or remove it.
         </p>
       </div>
 
