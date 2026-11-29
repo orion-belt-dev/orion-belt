@@ -190,7 +190,9 @@ jobs:
       - name: Test
         run: npm test
       - name: Vulnerability scan
-        run: npm audit --audit-level=high
+        # Retries only when the registry's audit service does not answer;
+        # findings fail at once.
+        run: ../../scripts/npm-audit.sh --audit-level=high
       - name: Package
         run: npm pack --dry-run
 
