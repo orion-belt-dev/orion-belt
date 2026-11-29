@@ -20,6 +20,7 @@ func TestNotificationPrefsResultUnmarshalsServerShape(t *testing.T) {
 		"email_enabled": false,
 		"event_types": ["access_request.approved"],
 		"allowed_channels": ["in_app"],
+		"known_events": ["access_request.approved", "access_request.rejected"],
 		"mandatory_events": {"in_app": ["access_request.approved"]},
 		"adjusted": true
 	}`)
@@ -40,6 +41,9 @@ func TestNotificationPrefsResultUnmarshalsServerShape(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.AllowedChannels, []string{"in_app"}) {
 		t.Errorf("allowed_channels = %v", got.AllowedChannels)
+	}
+	if !reflect.DeepEqual(got.KnownEvents, []string{"access_request.approved", "access_request.rejected"}) {
+		t.Errorf("known_events = %v", got.KnownEvents)
 	}
 	if !reflect.DeepEqual(got.MandatoryEvents["in_app"], []string{"access_request.approved"}) {
 		t.Errorf("mandatory_events = %v", got.MandatoryEvents)
