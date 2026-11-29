@@ -49,6 +49,9 @@ func TestNotifications_InboxAndPrefs(t *testing.T) {
 	if prefs["in_app_enabled"] != true {
 		t.Errorf("default prefs = %v", prefs)
 	}
+	if known, _ := prefs["known_events"].([]any); len(known) != len(notify.KnownEventTypes()) || known[0] != notify.EventAccessRequestApproved {
+		t.Errorf("known_events = %v", prefs["known_events"])
+	}
 	e.expect(e.do("PUT", "/api/v1/notifications/prefs", e.aliceKey, `{`), 400)
 	r := e.do("PUT", "/api/v1/notifications/prefs", e.aliceKey, map[string]any{"in_app_enabled": false, "email_enabled": true})
 	e.expect(r, 200)

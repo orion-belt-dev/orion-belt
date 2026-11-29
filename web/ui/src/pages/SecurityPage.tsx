@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useToast } from "../components/Toast";
 import { useAuth } from "../auth/AuthContext";
+import { NotificationPreferencesCard } from "../components/NotificationPreferencesCard";
 import { fmtTime, preparePublicKeyCreation, publicKeyCredentialToJSON } from "../lib/format";
 
 type SSHKey = { id: string; name: string; key_type?: string; public_key?: string; created_at?: string };
@@ -23,9 +24,6 @@ export function SecurityPage() {
   const { refreshMe, user } = useAuth();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"mfa" | "password" | "webauthn" | "keys" | "api-keys" | "notifications">("mfa");
-  const [notifInApp, setNotifInApp] = useState(true);
-  const [notifEmail, setNotifEmail] = useState(false);
-  const [notifEvents, setNotifEvents] = useState("");
   const [otpauth, setOtpauth] = useState("");
   const [secret, setSecret] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
@@ -61,39 +59,6 @@ export function SecurityPage() {
     queryFn: () => api<{ api_keys?: APIKeyItem[] }>("/api-keys"),
     enabled: tab === "api-keys",
   });
-  const notifPrefs = useQuery({
-    queryKey: ["notification-prefs"],
-    queryFn: () =>
-      api<{
-        in_app_enabled?: boolean;
-        email_enabled?: boolean;
-        event_types?: string[];
-        allowed_channels?: string[];
-        mandatory_events?: Record<string, string[]>;
-      }>("/notifications/prefs"),
-    enabled: tab === "notifications",
-  });
-
-  // Admin bounds. Channels absent from allowed_channels can't be enabled;
-  // events listed in mandatory_events are always delivered and are shown
-  // locked rather than hidden, so the user can see why.
-  const allowedChannels = notifPrefs.data?.allowed_channels ?? ["in_app", "email"];
-  const mandatoryEvents = notifPrefs.data?.mandatory_events ?? {};
-  const inAppAllowed = allowedChannels.includes("in_app");
-  const emailAllowed = allowedChannels.includes("email");
-  const mandatoryInApp = mandatoryEvents["in_app"] ?? [];
-  const mandatoryEmail = mandatoryEvents["email"] ?? [];
-
-  // Load the form from fresh preferences (set during render, as React
-  // recommends over an effect).
-  const [prefsFor, setPrefsFor] = useState<typeof notifPrefs.data>(undefined);
-  if (notifPrefs.data && notifPrefs.data !== prefsFor) {
-    setPrefsFor(notifPrefs.data);
-    setNotifInApp(notifPrefs.data.in_app_enabled !== false);
-    setNotifEmail(!!notifPrefs.data.email_enabled);
-    setNotifEvents((notifPrefs.data.event_types || []).join(", "));
-  }
-
   async function enrollMfa() {
     try {
       const data = await api<{ otpauth_url?: string; secret?: string; backup_codes?: string[] }>("/mfa/enroll", {
@@ -291,35 +256,6 @@ export function SecurityPage() {
       void qc.invalidateQueries({ queryKey: ["api-keys"] });
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), "err");
-    }
-  }
-
-  async function saveNotifPrefs(e: FormEvent) {
-    e.preventDefault();
-    try {
-      const events = notifEvents
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const saved = await api<{ adjusted?: boolean }>("/notifications/prefs", {
-        method: "PUT",
-        body: JSON.stringify({
-          in_app_enabled: notifInApp,
-          email_enabled: notifEmail,
-          event_types: events,
-        }),
-      });
-      // The server clamps preferences into the admin policy, so what was
-      // stored can differ from what was submitted. Say so instead of showing
-      // a plain success and letting the controls silently snap back.
-      toast(
-        saved.adjusted
-          ? "Preferences saved, with some choices adjusted to your administrator's policy"
-          : "Notification preferences saved",
-      );
-      void qc.invalidateQueries({ queryKey: ["notification-prefs"] });
-    } catch (ex) {
-      toast(ex instanceof Error ? ex.message : String(ex), "err");
     }
   }
 
@@ -713,75 +649,7 @@ export function SecurityPage() {
         </>
       ) : null}
 
-      {tab === "notifications" ? (
-        <form className="card" onSubmit={(e) => void saveNotifPrefs(e)}>
-          <h3>Notification preferences</h3>
-          <p className="muted">
-            Control in-app delivery. Leave event types empty to receive all events (approve, reject, …). Email delivery
-            is reserved for a future SMTP channel and is stored but not mailed yet.
-          </p>
-          {notifPrefs.isLoading ? (
-            <p className="muted">Loading…</p>
-          ) : (
-            <>
-              <div className="form-grid">
-                <label
-                  className="row"
-                  style={{ alignItems: "center", gap: "0.5rem", opacity: inAppAllowed ? 1 : 0.55 }}
-                  title={inAppAllowed ? undefined : "Disabled by your administrator's notification policy"}
-                >
-                  <input
-                    type="checkbox"
-                    checked={notifInApp}
-                    disabled={!inAppAllowed || mandatoryInApp.length > 0}
-                    onChange={(e) => setNotifInApp(e.target.checked)}
-                  />
-                  In-app notifications
-                  {mandatoryInApp.length > 0 ? <span className="muted"> — required</span> : null}
-                </label>
-                <label
-                  className="row"
-                  style={{ alignItems: "center", gap: "0.5rem", opacity: emailAllowed ? 1 : 0.55 }}
-                  title={emailAllowed ? undefined : "Disabled by your administrator's notification policy"}
-                >
-                  <input
-                    type="checkbox"
-                    checked={notifEmail}
-                    disabled={!emailAllowed || mandatoryEmail.length > 0}
-                    onChange={(e) => setNotifEmail(e.target.checked)}
-                  />
-                  Email (stored preference)
-                  {mandatoryEmail.length > 0 ? <span className="muted"> — required</span> : null}
-                </label>
-                <div>
-                  <label className="field" htmlFor="security-event-allow-list-comma-separated-empty-a">Event allow-list (comma-separated, empty = all)</label>
-                  <input
-                    id="security-event-allow-list-comma-separated-empty-a"
-                    value={notifEvents}
-                    onChange={(e) => setNotifEvents(e.target.value)}
-                    placeholder="access_request.approved, access_request.rejected"
-                  />
-                </div>
-              </div>
-              {mandatoryInApp.length > 0 || mandatoryEmail.length > 0 ? (
-                <p className="muted" style={{ marginTop: "0.75rem" }}>
-                  Your administrator requires these notifications; they are delivered even if you exclude them above.
-                  {mandatoryInApp.length > 0 ? ` In-app: ${mandatoryInApp.join(", ")}.` : ""}
-                  {mandatoryEmail.length > 0 ? ` Email: ${mandatoryEmail.join(", ")}.` : ""}
-                </p>
-              ) : null}
-              {!inAppAllowed || !emailAllowed ? (
-                <p className="muted" style={{ marginTop: "0.5rem" }}>
-                  Some channels are unavailable under your administrator's notification policy.
-                </p>
-              ) : null}
-              <button className="btn sm" type="submit" style={{ marginTop: "0.75rem" }}>
-                Save preferences
-              </button>
-            </>
-          )}
-        </form>
-      ) : null}
+      {tab === "notifications" ? <NotificationPreferencesCard /> : null}
     </>
   );
 }

@@ -159,6 +159,7 @@ class NotificationPrefs(TypedDict, total=False):
 
 class NotificationPrefsResult(NotificationPrefs, total=False):
     allowed_channels: list[str]
+    known_events: list[str]  # every event type event_types can name
     mandatory_events: dict[str, list[str]]
     adjusted: bool
 

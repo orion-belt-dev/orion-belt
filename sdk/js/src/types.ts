@@ -152,6 +152,8 @@ export type NotificationPrefs = {
 
 export type NotificationPrefsResult = NotificationPrefs & {
   allowed_channels?: string[];
+  /** Every event type event_types can name. */
+  known_events?: string[];
   mandatory_events?: Record<string, string[]>;
   adjusted?: boolean;
 };
