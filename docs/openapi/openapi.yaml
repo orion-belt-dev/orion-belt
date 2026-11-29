@@ -2953,7 +2953,10 @@ components:
         revoke_reason: { type: string }
     AgentInstallScriptRequest:
       type: object
-      required: [name, os, gateway_host, package_base_url]
+      description: >-
+        os and package_base_url are required when target is host (the
+        default) and ignored for kubernetes.
+      required: [name, gateway_host]
       properties:
         name:
           type: string
@@ -2969,10 +2972,18 @@ components:
         tags:
           type: object
           additionalProperties: { type: string }
+        target:
+          type: string
+          description: >-
+            host returns a root shell script for a Linux machine. kubernetes
+            returns one manifest for kubectl apply: namespace, key Secret,
+            RBAC and the in-cluster agent Deployment.
+          enum: [host, kubernetes]
+          default: host
         os:
           type: string
-          description: Target OS packaging path
-          enum: [debian, ubuntu, rhel, rocky, centos, fedora, suse, opensuse, alpine, linux, generic]
+          description: Target OS packaging path (host target)
+          enum: [debian, ubuntu, rhel, rocky, centos, fedora, suse, opensuse, alpine, arch, archlinux, linux, generic]
           example: debian
         gateway_host:
           type: string
@@ -2997,13 +3008,28 @@ components:
             Accept packages the release key did not sign, for a local snapshot
             build (make serve-packages). Without it the script installs only
             downloads that match the release's signed checksums.txt. Recorded
-            in the agent.install_script audit entry.
+            in the agent.install_script audit entry. Ignored for kubernetes.
+        tunnels:
+          type: object
+          description: >-
+            Where a host agent relays RDP and VNC, as host:port, or off to
+            refuse the protocol. A protocol left out uses the service on the
+            agent's own host (127.0.0.1:3389, 127.0.0.1:5900). Host target only.
+          properties:
+            rdp: { type: string, example: "10.0.4.20:3389" }
+            vnc: { type: string, example: "off" }
     AgentInstallScriptResponse:
       type: object
       properties:
+        target:
+          type: string
+          enum: [host, kubernetes]
         script:
           type: string
-          description: Root bash install script (embeds private key)
+          description: Root bash install script (embeds private key). Host target only.
+        manifest:
+          type: string
+          description: Kubernetes manifest (embeds private key). Kubernetes target only.
         machine_id: { type: string }
         user_id: { type: string }
         agent_name: { type: string }
@@ -3012,6 +3038,7 @@ components:
           description: OpenSSH authorized_keys line registered on the server
         filename:
           type: string
+          description: orion-belt-install-<name>.sh, or orion-belt-agent-<name>.yaml for kubernetes
           example: orion-belt-install-web-01.sh
         message: { type: string }
         unsigned_build:
