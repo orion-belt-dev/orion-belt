@@ -927,3 +927,116 @@ pre.code, pre.session {
 /* Wide tables scroll inside their card on narrow screens. */
 .table-scroll { overflow-x: auto; position: relative; } /* contains .sr-only cells */
 .table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Add agent: target choice, remote desktop relays and next steps. */
+.form-section { margin-top: 1.4rem; }
+.card h3.form-section { margin: 1.6rem 0 0.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line-soft); }
+.section-lead { margin: 0 0 0.8rem; max-width: 72ch; font-size: 0.9rem; line-height: 1.5; }
+.hint { display: block; margin: 0.35rem 0 0; font-size: 0.82rem; line-height: 1.45; color: var(--muted); }
+.hint code, .section-lead code, .next-steps p code {
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 0.85em;
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-soft);
+  color: var(--text);
+}
+.err-text { color: var(--danger-text); }
+input[aria-invalid="true"] { border-color: var(--danger); }
+.form-actions { margin-top: 1.4rem; padding-top: 1.1rem; border-top: 1px solid var(--line-soft); }
+
+.target-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.45rem;
+}
+button.target-card {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  text-align: left;
+  padding: 1rem 1.05rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+button.target-card svg { flex: none; margin-top: 0.1rem; color: var(--muted); }
+button.target-card strong { display: block; font-size: 0.98rem; margin-bottom: 0.2rem; }
+button.target-card .muted { display: block; font-size: 0.84rem; line-height: 1.45; }
+button.target-card:hover { background: var(--bg-hover); }
+button.target-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.target-card.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+button.target-card.active svg { color: var(--accent-text); }
+
+.relay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem 1.25rem; }
+.relay-address { margin-top: 0.6rem; }
+
+.onboard-result { margin-top: 1rem; }
+.onboard-result > .muted { margin: -0.4rem 0 0; }
+.next-steps { list-style: none; counter-reset: step; margin: 1.25rem 0 0; padding: 0; display: grid; gap: 0; }
+.next-steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 0 0 1.25rem 2.6rem;
+}
+.next-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+}
+.next-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(0.875rem - 0.5px);
+  top: 2rem;
+  bottom: 0.25rem;
+  width: 1px;
+  background: var(--line);
+}
+.next-steps h3 { margin: 0.2rem 0 0.3rem; font-size: 0.95rem; }
+.next-steps p { margin: 0; max-width: 72ch; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+.next-steps a { color: var(--accent-text); }
+.command {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 0.55rem;
+  max-width: 820px;
+}
+.command pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  background: #070d0f;
+  color: #e8f0f2;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.result-file { justify-content: space-between; flex-wrap: wrap; margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line-soft); }
+.result-file h3 { margin: 0; font-family: var(--mono); font-size: 0.85rem; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) {
+  button.target-card { transition: none; }
+}
