@@ -28,11 +28,14 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-function RoleGate({ id, children }: { id: string; children: React.ReactNode }) {
+function RoleGate({ id, children, otherwise }: { id: string; children: React.ReactNode; otherwise?: string }) {
   const role = useRole();
   const allowed = (NAV[role] || NAV.user).some((n) => n.id === id);
   const home = useHomePath();
-  if (!allowed) return <Navigate to={home} replace />;
+  if (!allowed) {
+    const fallback = otherwise && (NAV[role] || NAV.user).some((n) => n.path === otherwise) ? otherwise : home;
+    return <Navigate to={fallback} replace />;
+  }
   return children;
 }
 
@@ -97,7 +100,7 @@ export default function App() {
         <Route
           path="machines"
           element={
-            <RoleGate id="machines">
+            <RoleGate id="machines" otherwise="/agents">
               <MachinesPage />
             </RoleGate>
           }

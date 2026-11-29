@@ -56,9 +56,29 @@ function pick(...ids: string[]): NavItem[] {
   return ids.map((id) => BASE.find((n) => n.id === id)!).filter(Boolean);
 }
 
+// Admins and operators manage hosts from Agents, which lists the same
+// machines with their tunnel state and actions, so Machines is left out of
+// their menu. Plain users have no Agents page; Machines is their host list.
+const STAFF = pick(
+  "dashboard",
+  "setup",
+  "catalog",
+  "requests",
+  "agents",
+  "add-agent",
+  "terminal",
+  "files",
+  "sessions",
+  "users",
+  "permissions",
+  "audit",
+  "security",
+  "plugins",
+);
+
 export const NAV: Record<Role, NavItem[]> = {
-  admin: BASE,
-  operator: BASE,
+  admin: STAFF,
+  operator: STAFF,
   auditor: pick("dashboard", "sessions", "users", "audit", "security"),
   // The catalog leads for a plain user: it is where they find out what they
   // can ask for, instead of guessing machine names on the request form.
