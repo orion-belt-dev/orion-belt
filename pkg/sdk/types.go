@@ -83,6 +83,9 @@ type NotificationPrefsResult struct {
 	// AllowedChannels lists the channels this user may enable.
 	AllowedChannels []string `json:"allowed_channels"`
 
+	// KnownEvents lists every event type EventTypes can name.
+	KnownEvents []string `json:"known_events,omitempty"`
+
 	// MandatoryEvents maps a channel to the event types delivered on it
 	// regardless of preference. These cannot be switched off.
 	MandatoryEvents map[string][]string `json:"mandatory_events,omitempty"`
@@ -291,18 +294,24 @@ type PluginInfo struct {
 
 // AgentInstallScriptRequest requests a one-shot agent install script.
 type AgentInstallScriptRequest struct {
-	Name           string            `json:"name"`
-	Hostname       string            `json:"hostname,omitempty"`
-	Port           int               `json:"port,omitempty"`
-	Tags           map[string]string `json:"tags,omitempty"`
-	OS             string            `json:"os"`
-	GatewayHost    string            `json:"gateway_host"`
-	GatewayPort    int               `json:"gateway_port,omitempty"`
-	PackageBaseURL string            `json:"package_base_url"`
-	Version        string            `json:"version,omitempty"`
+	Name     string            `json:"name"`
+	Hostname string            `json:"hostname,omitempty"`
+	Port     int               `json:"port,omitempty"`
+	Tags     map[string]string `json:"tags,omitempty"`
+	// Target is "host" (default: a shell script) or "kubernetes" (a manifest
+	// for kubectl apply). OS and PackageBaseURL apply to hosts only.
+	Target         string `json:"target,omitempty"`
+	OS             string `json:"os,omitempty"`
+	GatewayHost    string `json:"gateway_host"`
+	GatewayPort    int    `json:"gateway_port,omitempty"`
+	PackageBaseURL string `json:"package_base_url,omitempty"`
+	Version        string `json:"version,omitempty"`
 	// AllowUnsignedBuild accepts packages the release key did not sign, for a
 	// local snapshot build. The server audits it.
 	AllowUnsignedBuild bool `json:"allow_unsigned_build,omitempty"`
+	// Tunnels sets where a host agent relays "rdp" and "vnc": "host:port", or
+	// "off" to refuse the protocol. Unset protocols keep the agent default.
+	Tunnels map[string]string `json:"tunnels,omitempty"`
 }
 
 // RegisterAgentRequest is the public payload for direct agent registration.
@@ -339,7 +348,12 @@ type RegisterClientResponse struct {
 
 // AgentInstallScriptResponse returns generated install script content.
 type AgentInstallScriptResponse struct {
-	Script    string `json:"script"`
+	// Target is "host" or "kubernetes".
+	Target string `json:"target,omitempty"`
+	// Script is set for a host, Manifest for a Kubernetes cluster. Both
+	// contain the agent's private key.
+	Script    string `json:"script,omitempty"`
+	Manifest  string `json:"manifest,omitempty"`
 	MachineID string `json:"machine_id"`
 	UserID    string `json:"user_id"`
 	AgentName string `json:"agent_name"`

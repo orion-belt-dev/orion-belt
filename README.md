@@ -24,7 +24,7 @@ Agents dial out. Sessions are recorded. Access expires on its own.
 
 Orion Belt is a self-hosted access gateway for SSH, RDP, VNC and Kubernetes, with privileged access management (PAM) workflows. Agents on your servers connect out to the gateway over reverse SSH, so targets need no inbound ports. The gateway adds session recording and live watch, just-in-time access with approvals, MFA and WebAuthn, relationship-based access control (ReBAC), and an optional SSH certificate authority.
 
-> Version 1.5.0 is the current release. Orion Belt is free and open source under the [GNU AGPL v3.0](LICENSE). See [orion-belt.dev](https://orion-belt.dev) for details.
+> Version 1.6.0 is the current release. Orion Belt is free and open source under the [GNU AGPL v3.0](LICENSE). See [orion-belt.dev](https://orion-belt.dev) for details.
 
 ## Why Orion Belt
 
@@ -40,7 +40,7 @@ Orion Belt is a self-hosted access gateway for SSH, RDP, VNC and Kubernetes, wit
 
 ## Orion Belt in Action
 
-<a href="assets/orion-belt-demo.mp4"><img src="assets/orion-belt-demo-poster.jpg" alt="Orion Belt web console demo: play the three-minute video" width="100%"></a>
+<a href="https://www.youtube.com/watch?v=rHSyqosSHcE"><img src="assets/orion-belt-demo-poster.jpg" alt="Orion Belt web console demo: watch the three-minute video on YouTube" width="100%"></a>
 
 A three-minute tour of the web console, without sound. An engineer asks for the
 payments database with a reason and an admin approves it for 30 minutes. Then a
