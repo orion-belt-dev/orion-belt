@@ -107,6 +107,7 @@ export type AccessRequest = {
   expires_at?: string;
   risk_signals?: RiskSignals;
   risk_decision?: RiskDecision;
+  ticket_ref?: string;
 };
 
 export type Session = {
@@ -210,6 +211,16 @@ export type EscalateRule = {
 export type RiskPolicy = {
   auto_approve?: AutoApproveRule;
   escalate?: EscalateRule;
+  updated_at?: string;
+  updated_by?: string;
+};
+
+export type TicketPolicy = {
+  required?: boolean;
+  /** Regular expression the whole reference must match. */
+  pattern?: string;
+  /** Link for a reference; {ticket} stands for the reference. */
+  url_template?: string;
   updated_at?: string;
   updated_by?: string;
 };
@@ -576,6 +587,7 @@ export type CreateAccessRequestRequest = {
   duration?: number;
   access_type?: string;
   remote_users?: string[];
+  ticket_ref?: string;
 };
 
 export type CreateUserRequest = {

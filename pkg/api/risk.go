@@ -64,12 +64,10 @@ func (s *APIServer) applyRiskPolicy(c *gin.Context, req *common.AccessRequest) *
 			_ = s.pluginManager.TriggerHook(ctx, plugin.HookAccessGranted, &plugin.HookContext{
 				UserID:    approved.UserID,
 				MachineID: approved.MachineID,
-				Data: map[string]interface{}{
-					"request_id":  approved.ID,
+				Data: s.accessHookData(ctx, approved, map[string]interface{}{
 					"status":      "approved",
-					"duration":    approved.Duration,
 					"approved_by": "risk_policy",
-				},
+				}),
 			})
 		}
 		return approved

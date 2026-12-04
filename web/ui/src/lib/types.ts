@@ -51,6 +51,16 @@ export type AccessRequest = {
   expires_at?: string | null;
   risk_signals?: RiskSignals;
   risk_decision?: RiskDecision;
+  ticket_ref?: string;
+};
+
+// Whether access requests must name a change ticket, and how to link one.
+export type TicketPolicy = {
+  required?: boolean;
+  pattern?: string;
+  url_template?: string;
+  updated_at?: string;
+  updated_by?: string;
 };
 
 // How the risk policy routed a request, and why.

@@ -76,6 +76,7 @@ and waits for approval.`,
 	cmd.Flags().BoolVarP(&request, "request-access", "r", false, "request k8s access for --scope first and wait for approval")
 	cmd.Flags().StringArrayVar(&scopes, "scope", nil, "namespace/role to request, or */role cluster-wide (repeatable)")
 	cmd.Flags().StringVar(&reason, "reason", "", "reason for the access request")
+	cmd.Flags().StringVar(&accessTicket, "ticket", "", ticketFlagUsage)
 	cmd.Flags().IntVarP(&duration, "duration", "d", 3600, "requested access duration in seconds")
 	return cmd
 }
@@ -94,6 +95,7 @@ func runKube(cluster, listen, kubeconfig, namespace string, request bool, scopes
 	if err != nil {
 		return err
 	}
+	sshClient.TicketRef = accessTicket
 	if request {
 		if err := sshClient.RequestKubeAccess(cluster, scopes, reason, duration); err != nil {
 			return fmt.Errorf("request access: %w", err)

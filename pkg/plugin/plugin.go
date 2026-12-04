@@ -95,6 +95,30 @@ type HTTPPlugin interface {
 	Handler() http.Handler
 }
 
+// TicketRecorder links an access request to a ticket a plugin opened for it.
+// It sets the request's ticket reference only when the request names none,
+// and reports whether it did.
+type TicketRecorder func(ctx context.Context, requestID, ticketRef string) (bool, error)
+
+// TicketPlugin is implemented by plugins that open change tickets for access
+// requests. The server hands them a TicketRecorder at startup, so the ticket
+// shows on the request and in later hooks' ticket_ref.
+type TicketPlugin interface {
+	Plugin
+	SetTicketRecorder(TicketRecorder)
+}
+
+// SetTicketRecorder gives rec to every registered TicketPlugin.
+func (m *Manager) SetTicketRecorder(rec TicketRecorder) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, p := range m.plugins {
+		if tp, ok := p.(TicketPlugin); ok {
+			tp.SetTicketRecorder(rec)
+		}
+	}
+}
+
 // pluginState tracks the manager-level enabled switch and the outcome of the
 // last Configure call, independent of whatever internal state the plugin
 // keeps for itself. Callers must hold Manager.mu.

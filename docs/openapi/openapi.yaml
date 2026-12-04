@@ -2122,6 +2122,46 @@ paths:
               schema:
                 $ref: "#/components/schemas/NotificationPrefsResponse"
 
+  /api/v1/ticket-policy:
+    get:
+      tags: [Access Requests]
+      summary: Get the ticket policy
+      description: Whether access requests must name a change ticket, and in what format. Any signed-in user; tickets are optional when no policy has been set.
+      responses:
+        "200":
+          description: Ticket policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketPolicy"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/admin/ticket-policy:
+    put:
+      tags: [Access Requests]
+      summary: Replace the ticket policy (admin only)
+      description: Audited as `ticket_policy.update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketPolicy"
+      responses:
+        "200":
+          description: Saved policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketPolicy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /api/v1/admin/risk-policy:
     get:
       tags: [Access Requests]
@@ -3253,6 +3293,9 @@ components:
           $ref: "#/components/schemas/RiskSignals"
         risk_decision:
           $ref: "#/components/schemas/RiskDecision"
+        ticket_ref:
+          type: string
+          description: Change ticket the request is traced to, given by the requester or recorded by a ticketing plugin. Absent when none.
     RiskDecision:
       type: object
       properties:
@@ -3378,6 +3421,31 @@ components:
           default: both
         reason: { type: string }
         duration: { type: integer, description: Duration in seconds; omit for 30m default; 0 = unlimited }
+        ticket_ref:
+          type: string
+          maxLength: 128
+          description: Change ticket for the request. Required, and checked against a format, when the ticket policy says so; no spaces.
+    TicketPolicy:
+      type: object
+      properties:
+        required:
+          type: boolean
+          description: Refuse access requests that name no ticket_ref.
+        pattern:
+          type: string
+          maxLength: 256
+          description: Regular expression (RE2) the whole reference must match, e.g. `[A-Z][A-Z0-9]+-[0-9]+`.
+        url_template:
+          type: string
+          description: Link for a reference, with `{ticket}` standing for the reference.
+          example: https://example.atlassian.net/browse/{ticket}
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_by:
+          type: string
+          readOnly: true
     Session:
       type: object
       properties:

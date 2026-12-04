@@ -77,6 +77,8 @@ func TestEveryEndpointReportsStorageFailure(t *testing.T) {
 		{"GET", "/api/v1/access/explain?machine=web-01&remote_user=root", nil},
 		{"GET", "/api/v1/admin/risk-policy", nil},
 		{"PUT", "/api/v1/admin/risk-policy", map[string]any{}},
+		{"GET", "/api/v1/ticket-policy", nil},
+		{"PUT", "/api/v1/admin/ticket-policy", map[string]any{"required": true}},
 		{"GET", "/api/v1/dashboard/usage", nil},
 		{"GET", "/api/v1/setup/status", nil},
 		{"GET", "/api/v1/capabilities", nil},

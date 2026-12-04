@@ -7,7 +7,10 @@ import type { AccessRequest, Machine } from "../lib/types";
 import { Badge } from "../components/Badge";
 import { fmtTime, fmtTTL, shortId } from "../lib/format";
 import { useAuth } from "../auth/AuthContext";
-import { canApprove } from "../lib/nav";
+import { canApprove, roleOf } from "../lib/nav";
+import { ticketUrl, useTicketPolicy } from "../lib/tickets";
+import { TicketField } from "../components/TicketField";
+import { TicketPolicyCard } from "../components/TicketPolicyCard";
 import { useToast } from "../components/Toast";
 import { Pagination, SortTh, TableToolbar, useTableState } from "../components/DataTable";
 import { useUserDirectory } from "../lib/useUserDirectory";
@@ -36,6 +39,8 @@ export function RequestsPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [machineId, setMachineId] = useState("");
   const [reason, setReason] = useState("");
+  const [ticket, setTicket] = useState("");
+  const ticketPolicy = useTicketPolicy();
   const [remote, setRemote] = useState("root");
   const [accessType, setAccessType] = useState("both");
   const [duration, setDuration] = useState(DEFAULT_TTL_SECONDS);
@@ -52,11 +57,13 @@ export function RequestsPage() {
           access_type: accessType,
           reason,
           duration,
+          ticket_ref: ticket.trim() || undefined,
         }),
       }),
     onSuccess: () => {
       toast("Request submitted");
       setReason("");
+      setTicket("");
       void qc.invalidateQueries({ queryKey: ["requests"] });
     },
     onError: (e: Error) => toast(e.message, "err"),
@@ -119,7 +126,7 @@ export function RequestsPage() {
         return "";
       },
       (r) =>
-        `${userName(r.user_id)} ${machineName(r.machine_id)} ${(r.remote_users || []).join(" ")} ${r.status || ""} ${r.reason || ""}`,
+        `${userName(r.user_id)} ${machineName(r.machine_id)} ${(r.remote_users || []).join(" ")} ${r.status || ""} ${r.reason || ""} ${r.ticket_ref || ""}`,
     );
   }, [filtered, processRows, userName, machineName]);
 
@@ -172,6 +179,7 @@ export function RequestsPage() {
             <label className="field" htmlFor="requests-reason">Reason</label>
             <input id="requests-reason" value={reason} onChange={(e) => setReason(e.target.value)} required />
           </div>
+          <TicketField id="requests-ticket" value={ticket} onChange={setTicket} policy={ticketPolicy.data} />
           <div>
             <label className="field" htmlFor="requests-access-duration">Access duration</label>
             <select id="requests-access-duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
@@ -212,6 +220,7 @@ export function RequestsPage() {
                 <th>Remote</th>
                 <th>Access</th>
                 <SortTh label="Status" col="status" sortKey={table.sortKey} sortDir={table.sortDir} onSort={table.toggleSort} />
+                <th>Ticket</th>
                 <th>TTL</th>
                 <SortTh label="Created" col="created" sortKey={table.sortKey} sortDir={table.sortDir} onSort={table.toggleSort} />
                 <th><span className="sr-only">Actions</span></th>
@@ -233,6 +242,9 @@ export function RequestsPage() {
                         {r.risk_decision.outcome === "escalate" ? "escalated: admin approval" : "auto-approved by policy"}
                       </div>
                     ) : null}
+                  </td>
+                  <td className="mono">
+                    <TicketLink ticket={r.ticket_ref} href={ticketUrl(ticketPolicy.data, r.ticket_ref)} />
                   </td>
                   <td className="mono">
                     {r.status === "approved" && r.expires_at ? `until ${fmtTime(r.expires_at)}` : fmtTTL(r.duration)}
@@ -283,6 +295,17 @@ export function RequestsPage() {
           onPage={table.setPage}
         />
       </div>
+      {roleOf(user) === "admin" ? <TicketPolicyCard /> : null}
     </>
+  );
+}
+
+function TicketLink({ ticket, href }: { ticket?: string; href: string }) {
+  if (!ticket) return <span className="muted">—</span>;
+  if (!href) return <>{ticket}</>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {ticket}
+    </a>
   );
 }

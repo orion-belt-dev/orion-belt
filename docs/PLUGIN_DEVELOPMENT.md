@@ -253,6 +253,7 @@ func (p *MyPlugin) Shutdown(ctx context.Context) error {
 | `plugins/email-notifications` | `email-notifications` | SMTP email alerts |
 | `plugins/webhook-notifications` | `webhook-notifications` | Generic JSON webhooks |
 | `plugins/siem-forwarder` | `siem-forwarder` | Streams access, approval, login and session events to Splunk HEC or a JSON endpoint, batched and retried with backoff (see [SIEM forwarding](#siem-forwarding)) |
+| `plugins/jira-tickets` | `jira-tickets` | Opens a Jira issue per access request, or comments on the one the requester named, and records the key on the request (see [Change tickets and Jira](#change-tickets-and-jira)) |
 | `plugins/chatops-access-request` | `chatops-access-request` | Access-request approvals via Slack/Discord (native interactive buttons) and Teams/Rocket.Chat (signed magic links); implements `HTTPPlugin` for the inbound callbacks |
 
 ### SIEM forwarding
@@ -298,6 +299,59 @@ batch with a log line, since retrying cannot fix it. When the queue is full
 the oldest event is dropped and logged. The queue lives in memory: on
 shutdown the plugin tries once more to deliver it, and whatever is still
 queued after that is lost.
+
+### Change tickets and Jira
+
+An access request can carry a `ticket_ref`: the change ticket it is made
+under. Requesters give it with `osh --ticket CHG-1234`, in the **Change
+ticket** field of the console's request forms, or as `ticket_ref` in
+`POST /api/v1/access-requests`. It is stored on the request, recorded in the
+`access.request` audit entry, and passed to plugins in the `access_request`
+and `access_granted` hooks.
+
+The ticket policy decides what a request must carry. Admins set it under
+**Access requests → Ticket policy** in the console, with
+`oadmin ticket-policy set`, or with `PUT /api/v1/admin/ticket-policy`:
+
+| Field | Meaning |
+|-------|---------|
+| `required` | Refuse requests that name no ticket (`400`). |
+| `pattern` | Regular expression (RE2) the whole reference must match, e.g. `[A-Z][A-Z0-9]+-[0-9]+`. |
+| `url_template` | Link shown for a reference in the console, with `{ticket}` standing for it, e.g. `https://example.atlassian.net/browse/{ticket}`. |
+
+`jira-tickets` opens tickets for requests that have none. Configure it on
+the Plugins page:
+
+| Field | Meaning |
+|-------|---------|
+| `base_url` | `https://<site>.atlassian.net`, or the Jira Data Center base URL. |
+| `email`, `api_token` | Jira Cloud: the account email and an API token (basic auth). Jira Data Center: leave `email` empty and set a personal access token (bearer auth). |
+| `project_key`, `issue_type` | Where issues are opened; `issue_type` defaults to `Task`. |
+| `create_on` | `request` (default) opens an issue for each new request; `approval` only for approved ones. |
+| `console_url` | Optional link back to the console's request list, added to each issue. |
+| `labels` | Extra labels; every issue also gets `orion-belt` and `orion-belt-<request id>`. |
+
+When a request has no ticket, the plugin opens an issue summarising who asked
+for what, records its key as the request's `ticket_ref` (audited as
+`access.ticket_link`), and comments on it when the request is approved. When
+the requester named an issue that looks like a Jira key, the plugin comments
+on that issue instead of opening one. A reference already on a request is
+never replaced. The plugin calls Jira's REST API v2 from a background
+worker, retrying network errors, `429` and `5xx` responses up to three times.
+
+Plugins that open tickets implement `TicketPlugin`; the server hands them a
+`TicketRecorder` at startup:
+
+```go
+type TicketPlugin interface {
+    Plugin
+    SetTicketRecorder(TicketRecorder)
+}
+
+// TicketRecorder sets requestID's ticket_ref if it has none, and reports
+// whether it did.
+type TicketRecorder func(ctx context.Context, requestID, ticketRef string) (bool, error)
+```
 
 ## Testing plugins
 

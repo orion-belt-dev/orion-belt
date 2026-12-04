@@ -161,6 +161,7 @@ func New(config *common.Config, logger *common.Logger) (*Server, error) {
 	if err := registerBuiltinPlugins(pluginManager); err != nil {
 		logger.Warn("Failed to register built-in plugins: %v", err)
 	}
+	pluginManager.SetTicketRecorder(ticketRecorder(store, logger))
 
 	// Plugin config lives in the database so it can be edited from the UI
 	// without a restart. server.yaml's `plugins:` block and the zero-config

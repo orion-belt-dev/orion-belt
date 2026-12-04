@@ -67,6 +67,7 @@ from .types import (
     SetupStatus,
     SSHCertificate,
     SSHKey,
+    TicketPolicy,
     TrustedCA,
     UpdateMachineRequest,
     UpdatePermissionRequest,
@@ -575,6 +576,14 @@ class OrionBeltClient:
     def put_risk_policy(self, policy: RiskPolicy) -> RiskPolicy:
         """Replaces the risk policy outright; send the whole document."""
         return cast(RiskPolicy, self.request("PUT", "/admin/risk-policy", policy))
+
+    def get_ticket_policy(self) -> TicketPolicy:
+        """Whether access requests must name a change ticket, and in what format."""
+        return cast(TicketPolicy, self.request("GET", "/ticket-policy"))
+
+    def put_ticket_policy(self, policy: TicketPolicy) -> TicketPolicy:
+        """Replaces the ticket policy outright (admin only)."""
+        return cast(TicketPolicy, self.request("PUT", "/admin/ticket-policy", policy))
 
     # Sessions, audit, reporting
 

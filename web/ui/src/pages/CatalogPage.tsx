@@ -9,6 +9,8 @@ import { AccessExplanationPanel } from "../components/AccessExplanationPanel";
 import { fmtTime } from "../lib/format";
 import { useToast } from "../components/Toast";
 import { Pagination, SortTh, TableToolbar, useTableState } from "../components/DataTable";
+import { TicketField } from "../components/TicketField";
+import { useTicketPolicy } from "../lib/tickets";
 
 type Scope = "related" | "all";
 
@@ -39,13 +41,14 @@ const STATUS_TONE: Record<CapabilityStatus, string> = {
 
 const ANY_LOGIN = "any login";
 
-type Draft = { remoteUser: string; accessType: string; reason: string; duration: number };
+type Draft = { remoteUser: string; accessType: string; reason: string; ticket: string; duration: number };
 
 function draftFor(cap: Capability): Draft {
   return {
     remoteUser: cap.remote_user,
     accessType: cap.access_type || "both",
     reason: "",
+    ticket: "",
     duration: DEFAULT_TTL_SECONDS,
   };
 }
@@ -58,7 +61,8 @@ export function CatalogPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [openId, setOpenId] = useState("");
   const [explainId, setExplainId] = useState("");
-  const [draft, setDraft] = useState<Draft>({ remoteUser: "", accessType: "both", reason: "", duration: DEFAULT_TTL_SECONDS });
+  const [draft, setDraft] = useState<Draft>({ remoteUser: "", accessType: "both", reason: "", ticket: "", duration: DEFAULT_TTL_SECONDS });
+  const ticketPolicy = useTicketPolicy();
 
   const catalog = useQuery({
     queryKey: ["capabilities", scope],
@@ -75,6 +79,7 @@ export function CatalogPage() {
           access_type: draft.accessType,
           reason: draft.reason,
           duration: draft.duration,
+          ticket_ref: draft.ticket.trim() || undefined,
         }),
       }),
     onSuccess: () => {
@@ -322,6 +327,12 @@ export function CatalogPage() {
                                     required
                                   />
                                 </div>
+                                <TicketField
+                                  id="cap-ticket"
+                                  value={draft.ticket}
+                                  onChange={(v) => setDraft((d) => ({ ...d, ticket: v }))}
+                                  policy={ticketPolicy.data}
+                                />
                                 <div>
                                   <label className="field" htmlFor="cap-duration">
                                     Access duration

@@ -50,6 +50,9 @@ type Store interface {
 	ListPendingAccessRequests(ctx context.Context) ([]*common.AccessRequest, error)
 	ListUserAccessRequests(ctx context.Context, userID string, limit, offset int) ([]*common.AccessRequest, error)
 	ListAllAccessRequests(ctx context.Context, limit, offset int) ([]*common.AccessRequest, error)
+	// SetAccessRequestTicket records a ticket on a request that has none yet
+	// and reports whether it did; an existing reference is never replaced.
+	SetAccessRequestTicket(ctx context.Context, id, ticketRef string) (bool, error)
 
 	// Permission operations
 	CreatePermission(ctx context.Context, permission *common.Permission) error
@@ -89,6 +92,11 @@ type Store interface {
 	// nil, nil when no policy has been set.
 	GetRiskPolicy(ctx context.Context) (*common.RiskPolicy, error)
 	UpsertRiskPolicy(ctx context.Context, policy *common.RiskPolicy, updatedBy string) error
+
+	// Admin-set rules for ticket references on access requests (singleton).
+	// Get returns nil, nil when no policy has been set.
+	GetTicketPolicy(ctx context.Context) (*common.TicketPolicy, error)
+	UpsertTicketPolicy(ctx context.Context, policy *common.TicketPolicy, updatedBy string) error
 
 	// Admin-set boundary that user preferences are resolved within (singleton).
 	GetNotificationPolicy(ctx context.Context) (*common.NotificationPolicy, error)

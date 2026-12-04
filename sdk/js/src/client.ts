@@ -52,6 +52,7 @@ import type {
   SetupStatus,
   SSHCertificate,
   SSHKey,
+  TicketPolicy,
   TrustedCA,
   UpdateMachineRequest,
   UpdatePermissionRequest,
@@ -689,6 +690,16 @@ export class OrionBeltClient {
   /** Replaces the risk policy outright; send the whole document. */
   putRiskPolicy(policy: RiskPolicy): Promise<RiskPolicy> {
     return this.request('PUT', '/admin/risk-policy', policy);
+  }
+
+  /** Whether access requests must name a change ticket, and in what format. */
+  getTicketPolicy(): Promise<TicketPolicy> {
+    return this.request('GET', '/ticket-policy');
+  }
+
+  /** Replaces the ticket policy outright (admin only). */
+  putTicketPolicy(policy: TicketPolicy): Promise<TicketPolicy> {
+    return this.request('PUT', '/admin/ticket-policy', policy);
   }
 
   // Sessions, audit, reporting

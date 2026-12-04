@@ -21,6 +21,7 @@ var (
 	requestAccess  bool
 	accessDuration int
 	accessReason   string
+	accessTicket   string
 	listMachines   bool
 	remoteUser     string
 	printCodeOnly  bool
@@ -70,6 +71,7 @@ func init() {
 	rootCmd.Flags().BoolVarP(&requestAccess, "request-access", "r", false, "request temporary access")
 	rootCmd.Flags().IntVarP(&accessDuration, "duration", "d", 3600, "access duration in seconds")
 	rootCmd.Flags().StringVar(&accessReason, "reason", "", "reason for access request")
+	rootCmd.Flags().StringVar(&accessTicket, "ticket", "", ticketFlagUsage)
 	rootCmd.Flags().BoolVarP(&listMachines, "list", "l", false, "list available machines")
 	rootCmd.Flags().StringVar(&remoteUser, "remote-user", "", "UNIX user on the target host (optional; can also use user@machine)")
 	loginCmd.Flags().BoolVar(&printCodeOnly, "code", false, "print the sign-in code (and URL) instead of opening a browser")
@@ -90,6 +92,9 @@ func init() {
 	rootCmd.AddCommand(newTunnelCmd("vnc", "VNC viewer"))
 	rootCmd.AddCommand(newKubeCmd())
 }
+
+// ticketFlagUsage describes --ticket wherever osh raises access requests.
+const ticketFlagUsage = "change ticket for the access request (required when the ticket policy says so)"
 
 // api returns an authenticated SDK client, exiting with a readable message
 // when the config, key, or login fails.
@@ -197,6 +202,7 @@ func runSSH(cmd *cobra.Command, args []string) {
 	if err != nil {
 		logger.Fatal("Failed to create SSH client: %v", err)
 	}
+	sshClient.TicketRef = accessTicket
 
 	if listMachines {
 		if err := printMachines(config, logger); err != nil {

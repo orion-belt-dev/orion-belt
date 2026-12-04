@@ -67,7 +67,7 @@ Every listing command accepts `--json`.
 |---------|---------|
 | `osh [user@]machine` | Open a session through the gateway |
 | `osh --list` | List machines you can reach |
-| `osh --request-access [user@]machine --reason … [--duration secs]` | Raise a JIT access request |
+| `osh --request-access [user@]machine --reason … [--duration secs] [--ticket CHG-1]` | Raise a JIT access request; `--ticket` names the change ticket (also on `osh rdp`/`vnc`/`kube`) |
 | `osh rdp machine` / `osh vnc machine [--listen addr] [-r --reason …]` | Open a local port to RDP or VNC on a machine ([RDP_VNC.md](RDP_VNC.md)) |
 | `osh kube cluster [-r --scope ns/role --reason …]` | kubectl access to a cluster through its in-cluster agent ([KUBERNETES.md](KUBERNETES.md)) |
 | `osh explain [user@]machine [--for user]` | Explain why you (or, for admins and auditors, someone else) can or cannot reach a machine as an account |
@@ -114,6 +114,7 @@ prints backup codes once, for the same reason.
 | `oadmin ca export` / `list-certs` / `revoke <serial>` | Manage the SSH CA |
 | `oadmin anomalies list [--for user]` | Review sessions flagged as unusual (see [RISK.md](RISK.md)) |
 | `oadmin risk-policy show` / `set --file …` | Auto-approve low-risk requests, escalate high-risk ones to admins (see [RISK.md](RISK.md)) |
+| `oadmin ticket-policy show` / `set [--required] [--pattern …] [--url-template …]` | Require change tickets on access requests (see [PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md#change-tickets-and-jira)) |
 | `oadmin reports export <name> [--from/--to/--as-of]` | Export a report: `sessions`, `audit`, or a compliance report (see [COMPLIANCE_REPORTS.md](COMPLIANCE_REPORTS.md)) |
 | `oadmin usage [--window H]` | Access volume and approval latency |
 | `oadmin setup status` | First-run checklist |

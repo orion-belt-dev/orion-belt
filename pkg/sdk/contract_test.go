@@ -168,6 +168,10 @@ func endpoints() []endpoint {
 		{"ExportReportDefault", func(ctx context.Context, c *Client) error { return ignore(c.ExportReport(ctx, "access", "")) }, "GET", "/api/v1/reports/access/export", false, "", `csv`},
 		{"GetRiskPolicy", func(ctx context.Context, c *Client) error { return ignore(c.GetRiskPolicy(ctx)) }, "GET", "/api/v1/admin/risk-policy", false, "", `{}`},
 		{"PutRiskPolicy", func(ctx context.Context, c *Client) error { return ignore(c.PutRiskPolicy(ctx, RiskPolicy{})) }, "PUT", "/api/v1/admin/risk-policy", false, `"auto_approve"`, `{}`},
+		{"GetTicketPolicy", func(ctx context.Context, c *Client) error { return ignore(c.GetTicketPolicy(ctx)) }, "GET", "/api/v1/ticket-policy", false, "", `{}`},
+		{"PutTicketPolicy", func(ctx context.Context, c *Client) error {
+			return ignore(c.PutTicketPolicy(ctx, TicketPolicy{Required: true}))
+		}, "PUT", "/api/v1/admin/ticket-policy", false, `"required":true`, `{}`},
 		{"ListAnomalies", func(ctx context.Context, c *Client) error { return ignore(c.ListAnomalies(ctx, 5, "u1")) }, "GET", "/api/v1/anomalies?limit=5&user_id=u1", false, "", `[]`},
 		{"ExplainAccess", func(ctx context.Context, c *Client) error {
 			return ignore(c.ExplainAccess(ctx, "web-01", "root", "", "bob"))

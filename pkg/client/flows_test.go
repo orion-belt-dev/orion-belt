@@ -747,3 +747,27 @@ func TestCopy_QuotesRemotePaths(t *testing.T) {
 		t.Errorf("command = %v, want %q", cmds, want)
 	}
 }
+
+func TestRequestAccess_SendsTicket(t *testing.T) {
+	fastPolling(t, time.Second)
+	api := newAPIStub(t)
+	cfg, _ := clientConfig(t, nil, api)
+	c, _ := NewSSHClient(cfg, quietLogger)
+
+	withStdio(t, nil, func() { _ = c.RequestAccess("root@web-01", "x", 60) })
+	api.mu.Lock()
+	_, sent := api.created["ticket_ref"]
+	api.mu.Unlock()
+	if sent {
+		t.Fatal("ticket_ref sent without --ticket")
+	}
+
+	c.TicketRef = "CHG-9"
+	withStdio(t, nil, func() { _ = c.RequestAccess("root@web-01", "x", 60) })
+	api.mu.Lock()
+	got := api.created["ticket_ref"]
+	api.mu.Unlock()
+	if got != "CHG-9" {
+		t.Fatalf("ticket_ref = %v", got)
+	}
+}

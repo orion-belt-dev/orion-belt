@@ -114,6 +114,7 @@ class AccessRequest(TypedDict, total=False):
     expires_at: str
     risk_signals: RiskSignals
     risk_decision: RiskDecision
+    ticket_ref: str
 
 
 class Session(TypedDict, total=False):
@@ -216,6 +217,16 @@ class EscalateRule(TypedDict, total=False):
 class RiskPolicy(TypedDict, total=False):
     auto_approve: AutoApproveRule
     escalate: EscalateRule
+    updated_at: str
+    updated_by: str
+
+
+class TicketPolicy(TypedDict, total=False):
+    required: bool
+    # Regular expression the whole reference must match.
+    pattern: str
+    # Link for a reference; {ticket} stands for the reference.
+    url_template: str
     updated_at: str
     updated_by: str
 
@@ -590,6 +601,7 @@ class CreateAccessRequestRequest(TypedDict, total=False):
     duration: int
     access_type: str
     remote_users: list[str]
+    ticket_ref: str
 
 
 class CreateUserRequest(TypedDict, total=False):

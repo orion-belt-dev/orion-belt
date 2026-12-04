@@ -405,6 +405,25 @@ func (c *Client) PutRiskPolicy(ctx context.Context, policy RiskPolicy) (*RiskPol
 	return &out, nil
 }
 
+// GetTicketPolicy returns the rules for ticket references on access
+// requests. Any signed-in user may read it.
+func (c *Client) GetTicketPolicy(ctx context.Context) (*TicketPolicy, error) {
+	var out TicketPolicy
+	if err := c.Do(ctx, http.MethodGet, "/ticket-policy", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PutTicketPolicy replaces the ticket policy. Admin-only.
+func (c *Client) PutTicketPolicy(ctx context.Context, policy TicketPolicy) (*TicketPolicy, error) {
+	var out TicketPolicy
+	if err := c.Do(ctx, http.MethodPut, "/admin/ticket-policy", policy, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListNotificationTemplates returns the copy for every templatable event,
 // each with its built-in default and supported placeholders. Admin-only.
 func (c *Client) ListNotificationTemplates(ctx context.Context) ([]NotificationTemplateEntry, error) {

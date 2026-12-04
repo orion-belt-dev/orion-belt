@@ -110,6 +110,9 @@ type AccessLink = common.AccessLink
 // RiskPolicy routes access requests by risk: auto-approve or escalate.
 type RiskPolicy = common.RiskPolicy
 
+// TicketPolicy decides whether access requests must name a change ticket.
+type TicketPolicy = common.TicketPolicy
+
 // RiskDecision is how the risk policy routed one request.
 type RiskDecision = common.RiskDecision
 
@@ -129,6 +132,8 @@ type CreateAccessRequestRequest struct {
 	Duration    int      `json:"duration"`
 	AccessType  string   `json:"access_type,omitempty"`
 	RemoteUsers []string `json:"remote_users,omitempty"`
+	// TicketRef names the change ticket; the ticket policy may require it.
+	TicketRef string `json:"ticket_ref,omitempty"`
 }
 
 // TrustedCA is the SSH CA public-key material for client trust setup.
