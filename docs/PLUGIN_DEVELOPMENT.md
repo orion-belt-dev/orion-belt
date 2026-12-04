@@ -252,7 +252,52 @@ func (p *MyPlugin) Shutdown(ctx context.Context) error {
 | `plugins/notification` | `slack-notifications` | Slack Incoming Webhooks |
 | `plugins/email-notifications` | `email-notifications` | SMTP email alerts |
 | `plugins/webhook-notifications` | `webhook-notifications` | Generic JSON webhooks |
+| `plugins/siem-forwarder` | `siem-forwarder` | Streams access, approval, login and session events to Splunk HEC or a JSON endpoint, batched and retried with backoff (see [SIEM forwarding](#siem-forwarding)) |
 | `plugins/chatops-access-request` | `chatops-access-request` | Access-request approvals via Slack/Discord (native interactive buttons) and Teams/Rocket.Chat (signed magic links); implements `HTTPPlugin` for the inbound callbacks |
+
+### SIEM forwarding
+
+`siem-forwarder` sends the `access_request`, `access_granted`, `post_auth`,
+`session_start` and `session_end` hooks to a SIEM. Configure it on the Plugins
+page:
+
+| Field | Meaning |
+|-------|---------|
+| `url` | Splunk HEC: `https://<splunk>:8088/services/collector/event`. JSON: any URL that accepts a POSTed JSON array. |
+| `format` | `splunk_hec` (default) or `json`. |
+| `token` | HEC token (sent as `Authorization: Splunk <token>`, required for `splunk_hec`), or a bearer token for `json`. |
+| `events` | Comma-separated subset of the hooks above; empty forwards all of them. |
+| `index`, `source`, `sourcetype` | HEC envelope fields. `source` defaults to `orion-belt`, `sourcetype` to `orion-belt:event`. |
+| `ca_file` | PEM file on the server to trust for the endpoint's certificate. |
+| `batch_size` | Most events per request, 1-1000 (default 100). |
+| `queue_size` | Most events held while the endpoint is down (default 10000). |
+| `max_backoff_seconds` | Retry delay cap (default 300). |
+
+Each event looks like this (inside the HEC `event` field, or as an element of
+the JSON array):
+
+```json
+{
+  "id": "6f0c1c9e-8a51-4e43-9a43-0f7f1f3c2a10",
+  "event": "access_granted",
+  "timestamp": "2026-12-04T10:15:00Z",
+  "user_id": "…",
+  "machine_id": "…",
+  "data": {"request_id": "…", "reviewer_id": "…", "status": "approved", "duration": 1800},
+  "source": "orion-belt"
+}
+```
+
+Hooks only add events to an in-memory queue; a background worker sends them
+in order. A request that fails with a network error, a timeout, `408`, `429`
+or a `5xx` status stays at the head of the queue and is retried, first after
+one second and then with the delay doubling up to `max_backoff_seconds`.
+Delivery is at-least-once: when a response is lost the batch is sent again,
+so deduplicate on `id`. Any other `4xx` (a revoked token, say) drops that
+batch with a log line, since retrying cannot fix it. When the queue is full
+the oldest event is dropped and logged. The queue lives in memory: on
+shutdown the plugin tries once more to deliver it, and whatever is still
+queued after that is lost.
 
 ## Testing plugins
 

@@ -7,6 +7,7 @@ import (
 	chatops "github.com/orion-belt-dev/orion-belt/plugins/chatops-access-request"
 	emailnotifications "github.com/orion-belt-dev/orion-belt/plugins/email-notifications"
 	slacknotify "github.com/orion-belt-dev/orion-belt/plugins/notification"
+	siemforwarder "github.com/orion-belt-dev/orion-belt/plugins/siem-forwarder"
 	webhooknotifications "github.com/orion-belt-dev/orion-belt/plugins/webhook-notifications"
 )
 
@@ -24,6 +25,7 @@ func registerBuiltinPlugins(m *plugin.Manager) error {
 		emailnotifications.NewPlugin(),
 		webhooknotifications.NewPlugin(),
 		chatops.NewPlugin(),
+		siemforwarder.NewPlugin(),
 	} {
 		if err := m.Register(p); err != nil {
 			return err

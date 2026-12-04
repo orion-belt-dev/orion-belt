@@ -27,4 +27,5 @@ plugins/audit-logger	98.0
 plugins/chatops-access-request	96.6
 plugins/email-notifications	96.4
 plugins/notification	96.9
+plugins/siem-forwarder	95.1
 plugins/webhook-notifications	96.7
