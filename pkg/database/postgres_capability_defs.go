@@ -88,6 +88,13 @@ func scanCapabilityDefinition(row rowScanner) (*common.CapabilityDefinition, err
 	return d, nil
 }
 
+// encodeCapabilitySpec marshals a spec. It holds only strings, slices and
+// string maps, which json.Marshal cannot fail on.
+func encodeCapabilitySpec(spec common.CapabilitySpec) []byte {
+	raw, _ := json.Marshal(spec)
+	return raw
+}
+
 func insertCapabilityVersion(ctx context.Context, tx *sql.Tx, d *common.CapabilityDefinition, spec []byte, at time.Time, by string) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO capability_versions (definition_id, version, name, description, spec, created_at, created_by)
@@ -99,10 +106,7 @@ func insertCapabilityVersion(ctx context.Context, tx *sql.Tx, d *common.Capabili
 // CreateCapabilityDefinition stores d as version 1, attributed to createdBy.
 // It fills in d's ID if empty, and its version and timestamps.
 func (s *PostgresStore) CreateCapabilityDefinition(ctx context.Context, d *common.CapabilityDefinition, createdBy string) error {
-	spec, err := json.Marshal(d.CapabilitySpec)
-	if err != nil {
-		return fmt.Errorf("encode capability: %w", err)
-	}
+	spec := encodeCapabilitySpec(d.CapabilitySpec)
 	if d.ID == "" {
 		d.ID = uuid.New().String()
 	}
@@ -134,10 +138,7 @@ func (s *PostgresStore) CreateCapabilityDefinition(ctx context.Context, d *commo
 // version, provided expectedVersion is still the current one. It fills in d's
 // new version and audit fields.
 func (s *PostgresStore) UpdateCapabilityDefinition(ctx context.Context, d *common.CapabilityDefinition, expectedVersion int, updatedBy string) error {
-	spec, err := json.Marshal(d.CapabilitySpec)
-	if err != nil {
-		return fmt.Errorf("encode capability: %w", err)
-	}
+	spec := encodeCapabilitySpec(d.CapabilitySpec)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)

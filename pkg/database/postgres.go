@@ -1954,15 +1954,13 @@ func (s *PostgresStore) GetTicketPolicy(ctx context.Context) (*common.TicketPoli
 // UpsertTicketPolicy replaces the singleton ticket policy, attributed to
 // updatedBy.
 func (s *PostgresStore) UpsertTicketPolicy(ctx context.Context, policy *common.TicketPolicy, updatedBy string) error {
-	raw, err := json.Marshal(struct {
+	// A bool and two strings: json.Marshal cannot fail on them.
+	raw, _ := json.Marshal(struct {
 		Required    bool   `json:"required"`
 		Pattern     string `json:"pattern,omitempty"`
 		URLTemplate string `json:"url_template,omitempty"`
 	}{policy.Required, policy.Pattern, policy.URLTemplate})
-	if err != nil {
-		return fmt.Errorf("failed to encode ticket policy: %w", err)
-	}
-	_, err = s.db.ExecContext(ctx, `
+	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO ticket_policy (id, policy, updated_at, updated_by) VALUES (1, $1, $2, $3)
 		ON CONFLICT (id) DO UPDATE SET policy=EXCLUDED.policy, updated_at=EXCLUDED.updated_at, updated_by=EXCLUDED.updated_by`,
 		raw, time.Now(), nullableString(updatedBy))
