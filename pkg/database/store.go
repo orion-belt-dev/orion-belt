@@ -98,6 +98,16 @@ type Store interface {
 	GetTicketPolicy(ctx context.Context) (*common.TicketPolicy, error)
 	UpsertTicketPolicy(ctx context.Context, policy *common.TicketPolicy, updatedBy string) error
 
+	// Capability definitions: named, versioned capabilities admins define.
+	// Every edit adds a version; archiving replaces deletion.
+	CreateCapabilityDefinition(ctx context.Context, d *common.CapabilityDefinition, createdBy string) error
+	UpdateCapabilityDefinition(ctx context.Context, d *common.CapabilityDefinition, expectedVersion int, updatedBy string) error
+	ArchiveCapabilityDefinition(ctx context.Context, id, archivedBy string) (bool, error)
+	GetCapabilityDefinition(ctx context.Context, id string) (*common.CapabilityDefinition, error)
+	ListCapabilityDefinitions(ctx context.Context, includeArchived bool) ([]*common.CapabilityDefinition, error)
+	ListCapabilityVersions(ctx context.Context, id string) ([]*common.CapabilityVersion, error)
+	GetCapabilityVersion(ctx context.Context, id string, version int) (*common.CapabilityVersion, error)
+
 	// Admin-set boundary that user preferences are resolved within (singleton).
 	GetNotificationPolicy(ctx context.Context) (*common.NotificationPolicy, error)
 	UpsertNotificationPolicy(ctx context.Context, policy *common.NotificationPolicy) error

@@ -66,6 +66,18 @@ export function CatalogIcon(props: IconProps) {
   );
 }
 
+export function CapabilityDefsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 6.5h9" />
+      <path d="M4.5 12h6" />
+      <path d="M4.5 17.5h5" />
+      <path d="M14 13.5l2.2 2.2 3.8-4.2" />
+      <circle cx="17" cy="6.5" r="2.5" />
+    </Icon>
+  );
+}
+
 export function MachinesIcon(props: IconProps) {
   return (
     <Icon {...props}>

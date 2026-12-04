@@ -261,6 +261,10 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		protected.POST("/access-requests", s.createAccessRequest)
 		protected.GET("/access-requests/:id", s.getAccessRequest)
 		protected.GET("/ticket-policy", s.getTicketPolicy)
+		protected.GET("/capability-definitions", s.listCapabilityDefinitions)
+		protected.GET("/capability-definitions/:id", s.getCapabilityDefinition)
+		protected.GET("/capability-definitions/:id/versions", s.listCapabilityVersions)
+		protected.GET("/capability-definitions/:id/versions/:version", s.getCapabilityVersion)
 
 		// Session management
 		protected.GET("/sessions", s.listSessions)
@@ -318,6 +322,9 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		admin.GET("/risk-policy", s.getRiskPolicy)
 		admin.PUT("/risk-policy", s.putRiskPolicy)
 		admin.PUT("/ticket-policy", s.putTicketPolicy)
+		admin.POST("/capability-definitions", s.createCapabilityDefinition)
+		admin.PUT("/capability-definitions/:id", s.updateCapabilityDefinition)
+		admin.DELETE("/capability-definitions/:id", s.archiveCapabilityDefinition)
 		admin.GET("/notifications/policy", s.getNotificationPolicy)
 		admin.PUT("/notifications/policy", s.putNotificationPolicy)
 

@@ -113,6 +113,26 @@ type RiskPolicy = common.RiskPolicy
 // TicketPolicy decides whether access requests must name a change ticket.
 type TicketPolicy = common.TicketPolicy
 
+// CapabilityDefinition is an admin-defined, named capability in its current
+// version.
+type CapabilityDefinition = common.CapabilityDefinition
+
+// CapabilityVersion is one stored version of a capability definition.
+type CapabilityVersion = common.CapabilityVersion
+
+// CapabilityTarget is one machine selection within a capability definition.
+type CapabilityTarget = common.CapabilityTarget
+
+// CapabilityDefinitionInput creates or replaces a capability definition.
+// Version is the version an update is based on; leave it zero on create.
+type CapabilityDefinitionInput struct {
+	Name          string             `json:"name"`
+	Description   string             `json:"description,omitempty"`
+	Targets       []CapabilityTarget `json:"targets"`
+	Relationships []string           `json:"relationships,omitempty"`
+	Version       int                `json:"version,omitempty"`
+}
+
 // RiskDecision is how the risk policy routed one request.
 type RiskDecision = common.RiskDecision
 

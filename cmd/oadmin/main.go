@@ -36,6 +36,7 @@ func init() {
 	rootCmd.AddCommand(newAnomaliesCmd())
 	rootCmd.AddCommand(newRiskPolicyCmd())
 	rootCmd.AddCommand(newTicketPolicyCmd())
+	rootCmd.AddCommand(newCapabilitiesCmd())
 	rootCmd.AddCommand(newPluginsCmd())
 	rootCmd.AddCommand(newAgentsCmd())
 	rootCmd.AddCommand(newNotificationsCmd())

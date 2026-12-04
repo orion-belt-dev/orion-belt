@@ -49,6 +49,18 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/admin/capability-definitions"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/capability-definitions/:id"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/capability-definitions/:id"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/admin/machines"
   },
   {
@@ -206,6 +218,22 @@
   {
     "method": "GET",
     "path": "/api/v1/capabilities"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capability-definitions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capability-definitions/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capability-definitions/:id/versions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capability-definitions/:id/versions/:version"
   },
   {
     "method": "GET",

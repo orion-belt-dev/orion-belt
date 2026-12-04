@@ -49,6 +49,13 @@ tags:
   - name: Machines
   - name: Permissions
   - name: Access Requests
+  - name: Capability Definitions
+    description: |
+      Named capabilities admins define, such as "restart payment service",
+      mapped to machines, logins and commands. Every edit stores a new
+      immutable version and archiving replaces deletion, so a stored
+      (definition, version) reference always resolves. Commands are recorded,
+      not enforced.
   - name: Sessions
   - name: Audit
   - name: Reports
@@ -1165,6 +1172,180 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  /api/v1/capability-definitions:
+    get:
+      tags: [Capability Definitions]
+      summary: List capability definitions
+      description: Ordered by name. Any signed-in user.
+      parameters:
+        - name: archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Include archived definitions.
+      responses:
+        "200":
+          description: Definitions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CapabilityDefinition"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/capability-definitions/{id}:
+    get:
+      tags: [Capability Definitions]
+      summary: Get a capability definition in its current version
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "200":
+          description: Definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityDefinition"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/capability-definitions/{id}/versions:
+    get:
+      tags: [Capability Definitions]
+      summary: List every version of a definition, newest first
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "200":
+          description: Versions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CapabilityVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/capability-definitions/{id}/versions/{version}:
+    get:
+      tags: [Capability Definitions]
+      summary: Get one version of a definition
+      description: Archived definitions resolve too.
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/admin/capability-definitions:
+    post:
+      tags: [Capability Definitions]
+      summary: Create a capability definition (admin or operator)
+      description: Stored as version 1 and audited as `capability.create`. Names are unique among live definitions, ignoring case.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CapabilityDefinitionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityDefinition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/admin/capability-definitions/{id}:
+    put:
+      tags: [Capability Definitions]
+      summary: Replace a capability definition, adding a version (admin or operator)
+      description: |
+        `version` must be the current version. An edit based on an older one,
+        or on an archived definition, is refused with 409. An edit that
+        changes nothing returns the current version without adding one.
+        Audited as `capability.update`.
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CapabilityDefinitionInput"
+                - type: object
+                  required: [version]
+      responses:
+        "200":
+          description: Saved definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityDefinition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Capability Definitions]
+      summary: Archive a capability definition (admin or operator)
+      description: The definition leaves the default list and can no longer be edited; its versions stay readable. Audited as `capability.archive`; archiving twice is a no-op.
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "200":
+          description: Archived definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityDefinition"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/access/explain:
     get:
@@ -3425,6 +3606,88 @@ components:
           type: string
           maxLength: 128
           description: Change ticket for the request. Required, and checked against a format, when the ticket policy says so; no spaces.
+    CapabilityTarget:
+      type: object
+      description: One machine selection. Exactly one of `machine_id` and `machine_tags` is set.
+      required: [access_type]
+      properties:
+        machine_id:
+          type: string
+        machine_tags:
+          type: object
+          description: Selects every machine carrying all of these tags.
+          maxProperties: 10
+          additionalProperties: { type: string }
+        access_type:
+          type: string
+          enum: [ssh, scp, both, rdp, vnc, k8s]
+        remote_users:
+          type: array
+          description: Logins, or for k8s namespace/role scopes. Required for ssh/scp/both; empty for rdp and vnc.
+          maxItems: 20
+          items: { type: string }
+        commands:
+          type: array
+          description: What the capability is for. Recorded with each version, not enforced.
+          maxItems: 50
+          items: { type: string, maxLength: 512 }
+    CapabilityDefinitionInput:
+      type: object
+      required: [name, targets]
+      properties:
+        name: { type: string, maxLength: 128 }
+        description: { type: string, maxLength: 2000 }
+        targets:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CapabilityTarget"
+        relationships:
+          type: array
+          description: Offer the capability only to users related to a target machine in one of these ways. Empty offers it to everyone.
+          items:
+            type: string
+            enum: [grant, request, session, tag, directory]
+        version:
+          type: integer
+          minimum: 1
+          description: The version an update is based on. Ignored on create.
+    CapabilityDefinition:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CapabilityTarget"
+        relationships:
+          type: array
+          items: { type: string }
+        version: { type: integer, minimum: 1 }
+        archived_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string }
+    CapabilityVersion:
+      type: object
+      properties:
+        definition_id: { type: string }
+        version: { type: integer, minimum: 1 }
+        name: { type: string }
+        description: { type: string }
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CapabilityTarget"
+        relationships:
+          type: array
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
     TicketPolicy:
       type: object
       properties:

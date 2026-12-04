@@ -123,6 +123,7 @@ The console must support:
 - Role-filtered shell + version chip
 - Dashboard / setup / requests / machines / terminal / files
 - Access catalog: capabilities filtered to the logged-in user's relationships (grants, requests, sessions, shared machine tags), with one-click request from the row
+- Capability definitions (`/capability-definitions`, admins and operators): create, edit as a new version, version history, archive
 - Change tickets: a ticket field on both request forms (required when the ticket policy says so), the ticket linked in the requests list, and an admin **Ticket policy** card on `/requests`
 - Dashboard usage analytics: access volume, approval latency (avg/p50/p95), and top targets over a selected window
 - Sessions list + timed cast playback + download

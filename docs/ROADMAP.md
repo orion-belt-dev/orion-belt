@@ -9,6 +9,7 @@
 
 - SIEM forwarding plugin: access, approval, login and session events to Splunk HEC or a JSON endpoint, with retry and backoff (#51)
 - Change tickets on access requests: optional or required `ticket_ref` with a format check, and a Jira plugin that opens or comments on issues (#52)
+- Capability definitions: admin-defined, named and versioned capabilities mapped to machines, logins and commands, with optimistic concurrency and archiving ([CAPABILITIES.md](CAPABILITIES.md), #55)
 
 ## Releases since v1.0.0
 
@@ -35,7 +36,6 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 | #20 Secrets vault: storage | L | Reuses the recording AES-256-GCM approach; unblocks #21–#28 |
 | #42 OPA policy integration | L | Unblocks #46 and #56 |
 | #43 RBAC-on-ReBAC | M | Schema change |
-| #55 Capability definition (admin) | M | Builds on the read-only catalog in `pkg/api/capabilities.go` |
 | #58 Relationship graph explorer | L | Builds on `/access/explain` |
 | #19 HA / DB replicas for the auth path | L | |
 | #30 Cloud privilege broker (AWS/Azure/GCP) | L | Needs cloud test accounts |
@@ -56,7 +56,7 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 | #31 Cloud broker JIT workflow | #30 |
 | #35 query policy, #36 SQL audit log | #34 |
 | #46 Policy authoring UI | #42 |
-| #56 Capability-based access request | #55, #42, #43 |
+| #56 Capability-based access request | #42, #43 |
 
 ### Not tracked as issues
 

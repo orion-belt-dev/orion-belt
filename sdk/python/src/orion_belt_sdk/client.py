@@ -31,6 +31,9 @@ from .types import (
     BulkGrantRequest,
     BulkResult,
     CapabilityCatalog,
+    CapabilityDefinition,
+    CapabilityDefinitionInput,
+    CapabilityVersion,
     CreateAccessRequestRequest,
     CreateAPIKeyRequest,
     CreateAPIKeyResponse,
@@ -584,6 +587,46 @@ class OrionBeltClient:
     def put_ticket_policy(self, policy: TicketPolicy) -> TicketPolicy:
         """Replaces the ticket policy outright (admin only)."""
         return cast(TicketPolicy, self.request("PUT", "/admin/ticket-policy", policy))
+
+    def list_capability_definitions(self, include_archived: bool = False) -> list[CapabilityDefinition]:
+        """Capability definitions by name; archived ones only with ``include_archived``."""
+        return cast(
+            list[CapabilityDefinition],
+            self.request("GET", "/capability-definitions" + _query({"archived": include_archived})) or [],
+        )
+
+    def get_capability_definition(self, definition_id: str) -> CapabilityDefinition:
+        """A capability definition in its current version."""
+        return cast(CapabilityDefinition, self.request("GET", f"/capability-definitions/{_seg(definition_id)}"))
+
+    def list_capability_versions(self, definition_id: str) -> list[CapabilityVersion]:
+        """Every version of a definition, newest first."""
+        return cast(
+            list[CapabilityVersion],
+            self.request("GET", f"/capability-definitions/{_seg(definition_id)}/versions") or [],
+        )
+
+    def get_capability_version(self, definition_id: str, version: int) -> CapabilityVersion:
+        """One version of a definition, archived or not."""
+        return cast(
+            CapabilityVersion,
+            self.request("GET", f"/capability-definitions/{_seg(definition_id)}/versions/{int(version)}"),
+        )
+
+    def create_capability_definition(self, definition: CapabilityDefinitionInput) -> CapabilityDefinition:
+        """Stores a new definition as version 1 (admins and operators)."""
+        return cast(CapabilityDefinition, self.request("POST", "/admin/capability-definitions", definition))
+
+    def update_capability_definition(self, definition_id: str, definition: CapabilityDefinitionInput) -> CapabilityDefinition:
+        """Replaces a definition, adding a version; ``definition["version"]`` must be the current one."""
+        return cast(
+            CapabilityDefinition,
+            self.request("PUT", f"/admin/capability-definitions/{_seg(definition_id)}", definition),
+        )
+
+    def archive_capability_definition(self, definition_id: str) -> CapabilityDefinition:
+        """Hides a definition from new use; its versions stay readable."""
+        return cast(CapabilityDefinition, self.request("DELETE", f"/admin/capability-definitions/{_seg(definition_id)}"))
 
     # Sessions, audit, reporting
 

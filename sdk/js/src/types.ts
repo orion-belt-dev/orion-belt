@@ -225,6 +225,50 @@ export type TicketPolicy = {
   updated_by?: string;
 };
 
+export type CapabilityTarget = {
+  /** Exactly one of machine_id and machine_tags is set. */
+  machine_id?: string;
+  machine_tags?: Record<string, string>;
+  access_type: string;
+  remote_users?: string[];
+  /** Recorded with each version, not enforced. */
+  commands?: string[];
+};
+
+export type CapabilityDefinitionInput = {
+  name: string;
+  description?: string;
+  targets: CapabilityTarget[];
+  relationships?: string[];
+  /** The version an update is based on; omit on create. */
+  version?: number;
+};
+
+export type CapabilityDefinition = {
+  id: string;
+  name: string;
+  description?: string;
+  targets: CapabilityTarget[];
+  relationships?: string[];
+  version: number;
+  archived_at?: string;
+  created_at: string;
+  created_by?: string;
+  updated_at: string;
+  updated_by?: string;
+};
+
+export type CapabilityVersion = {
+  definition_id: string;
+  version: number;
+  name: string;
+  description?: string;
+  targets: CapabilityTarget[];
+  relationships?: string[];
+  created_at: string;
+  created_by?: string;
+};
+
 export type AccessAnomaly = {
   id?: string;
   kind?: string;

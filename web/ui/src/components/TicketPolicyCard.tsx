@@ -47,7 +47,7 @@ function TicketPolicyForm({ initial }: { initial: TicketPolicy }) {
         Tie each access request to a change record. The ticket is stored on the request, shown here and sent to plugins
         such as jira-tickets.
       </p>
-      <label className="row" style={{ gap: "0.5rem", alignItems: "center" }}>
+      <label className="check-row">
         <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
         Require a ticket on every access request
       </label>

@@ -140,6 +140,15 @@ var Coverage = map[string]Cover{
 	"GET /api/v1/dashboard/usage":      {Command: "oadmin usage"},
 	"GET /api/v1/setup/status":         {Command: "oadmin setup status"},
 
+	// --- Capability definitions --------------------------------------------
+	"GET /api/v1/capability-definitions":                       {Command: "oadmin capabilities list"},
+	"GET /api/v1/capability-definitions/:id":                   {Command: "oadmin capabilities show"},
+	"GET /api/v1/capability-definitions/:id/versions":          {Command: "oadmin capabilities history"},
+	"GET /api/v1/capability-definitions/:id/versions/:version": {Command: "oadmin capabilities show"},
+	"POST /api/v1/admin/capability-definitions":                {Command: "oadmin capabilities create"},
+	"PUT /api/v1/admin/capability-definitions/:id":             {Command: "oadmin capabilities update"},
+	"DELETE /api/v1/admin/capability-definitions/:id":          {Command: "oadmin capabilities archive"},
+
 	// --- Notifications -----------------------------------------------------
 	"GET /api/v1/notifications":                           {Command: "osh notifications list"},
 	"GET /api/v1/notifications/unread-count":              {Command: "osh notifications list", Note: "the unread count is printed in the list summary"},

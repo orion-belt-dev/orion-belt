@@ -16,6 +16,9 @@ import type {
   BulkGrantRequest,
   BulkResult,
   CapabilityCatalog,
+  CapabilityDefinition,
+  CapabilityDefinitionInput,
+  CapabilityVersion,
   CreateAccessRequestRequest,
   CreateAPIKeyRequest,
   CreateAPIKeyResponse,
@@ -700,6 +703,42 @@ export class OrionBeltClient {
   /** Replaces the ticket policy outright (admin only). */
   putTicketPolicy(policy: TicketPolicy): Promise<TicketPolicy> {
     return this.request('PUT', '/admin/ticket-policy', policy);
+  }
+
+  /** Capability definitions by name; archived ones only with `includeArchived`. */
+  async listCapabilityDefinitions(includeArchived = false): Promise<CapabilityDefinition[]> {
+    const path = `/capability-definitions${query({ archived: includeArchived })}`;
+    return (await this.request<CapabilityDefinition[] | null>('GET', path)) ?? [];
+  }
+
+  /** A capability definition in its current version. */
+  getCapabilityDefinition(id: string): Promise<CapabilityDefinition> {
+    return this.request('GET', `/capability-definitions/${seg(id)}`);
+  }
+
+  /** Every version of a definition, newest first. */
+  async listCapabilityVersions(id: string): Promise<CapabilityVersion[]> {
+    return (await this.request<CapabilityVersion[] | null>('GET', `/capability-definitions/${seg(id)}/versions`)) ?? [];
+  }
+
+  /** One version of a definition, archived or not. */
+  getCapabilityVersion(id: string, version: number): Promise<CapabilityVersion> {
+    return this.request('GET', `/capability-definitions/${seg(id)}/versions/${Math.trunc(version)}`);
+  }
+
+  /** Stores a new definition as version 1 (admins and operators). */
+  createCapabilityDefinition(definition: CapabilityDefinitionInput): Promise<CapabilityDefinition> {
+    return this.request('POST', '/admin/capability-definitions', definition);
+  }
+
+  /** Replaces a definition, adding a version; `definition.version` must be the current one. */
+  updateCapabilityDefinition(id: string, definition: CapabilityDefinitionInput): Promise<CapabilityDefinition> {
+    return this.request('PUT', `/admin/capability-definitions/${seg(id)}`, definition);
+  }
+
+  /** Hides a definition from new use; its versions stay readable. */
+  archiveCapabilityDefinition(id: string): Promise<CapabilityDefinition> {
+    return this.request('DELETE', `/admin/capability-definitions/${seg(id)}`);
   }
 
   // Sessions, audit, reporting

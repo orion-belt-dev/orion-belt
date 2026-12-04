@@ -231,6 +231,50 @@ class TicketPolicy(TypedDict, total=False):
     updated_by: str
 
 
+class CapabilityTarget(TypedDict, total=False):
+    # Exactly one of machine_id and machine_tags is set.
+    machine_id: str
+    machine_tags: dict[str, str]
+    access_type: str
+    remote_users: list[str]
+    # Recorded with each version, not enforced.
+    commands: list[str]
+
+
+class CapabilityDefinitionInput(TypedDict, total=False):
+    name: str
+    description: str
+    targets: list[CapabilityTarget]
+    relationships: list[str]
+    # The version an update is based on; omit on create.
+    version: int
+
+
+class CapabilityDefinition(TypedDict, total=False):
+    id: str
+    name: str
+    description: str
+    targets: list[CapabilityTarget]
+    relationships: list[str]
+    version: int
+    archived_at: str
+    created_at: str
+    created_by: str
+    updated_at: str
+    updated_by: str
+
+
+class CapabilityVersion(TypedDict, total=False):
+    definition_id: str
+    version: int
+    name: str
+    description: str
+    targets: list[CapabilityTarget]
+    relationships: list[str]
+    created_at: str
+    created_by: str
+
+
 class AccessAnomaly(TypedDict, total=False):
     id: str
     kind: str

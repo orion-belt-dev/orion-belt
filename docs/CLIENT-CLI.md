@@ -114,6 +114,7 @@ prints backup codes once, for the same reason.
 | `oadmin ca export` / `list-certs` / `revoke <serial>` | Manage the SSH CA |
 | `oadmin anomalies list [--for user]` | Review sessions flagged as unusual (see [RISK.md](RISK.md)) |
 | `oadmin risk-policy show` / `set --file …` | Auto-approve low-risk requests, escalate high-risk ones to admins (see [RISK.md](RISK.md)) |
+| `oadmin capabilities list` / `show` / `history` / `create --file` / `update --file` / `archive` | Named, versioned capability definitions (see [CAPABILITIES.md](CAPABILITIES.md)) |
 | `oadmin ticket-policy show` / `set [--required] [--pattern …] [--url-template …]` | Require change tickets on access requests (see [PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md#change-tickets-and-jira)) |
 | `oadmin reports export <name> [--from/--to/--as-of]` | Export a report: `sessions`, `audit`, or a compliance report (see [COMPLIANCE_REPORTS.md](COMPLIANCE_REPORTS.md)) |
 | `oadmin usage [--window H]` | Access volume and approval latency |
