@@ -119,7 +119,7 @@ Defined in `web/ui/src/styles/theme.css` (`:root` CSS variables).
 
 The console must support:
 
-- Login (pubkey, TOTP, WebAuthn)
+- Login (pubkey, TOTP, WebAuthn, OIDC single sign-on when `auth.oidc` is set)
 - Role-filtered shell + version chip
 - Dashboard / setup / requests / machines / terminal / files
 - Access catalog: capabilities filtered to the logged-in user's relationships (grants, requests, sessions, shared machine tags), with one-click request from the row

@@ -217,6 +217,34 @@ type AuthConfig struct {
 	OpenFGA               OpenFGAConfig  `yaml:"openfga,omitempty"`
 	WebAuthn              WebAuthnConfig `yaml:"webauthn,omitempty"`
 	HostCAPublicKey       string         `yaml:"host_ca_public_key,omitempty"` // trusted Host CA pubkey (authorized_keys line); empty = pure TOFU
+	OIDC                  OIDCConfig     `yaml:"oidc,omitempty"`
+}
+
+// OIDCConfig configures single sign-on to the web console through an OpenID
+// Connect provider (authorization code flow with PKCE). A provider login is
+// mapped to an existing local user; it never creates one.
+type OIDCConfig struct {
+	Enabled bool `yaml:"enabled"`
+	// Issuer is the provider's issuer URL; its discovery document is read
+	// from <issuer>/.well-known/openid-configuration.
+	Issuer       string `yaml:"issuer"`
+	ClientID     string `yaml:"client_id"`
+	ClientSecret string `yaml:"client_secret,omitempty"`
+	// RedirectURL is registered with the provider; it must end in
+	// /api/v1/public/auth/oidc/callback on this server.
+	RedirectURL string `yaml:"redirect_url"`
+	// Scopes requested in addition to openid. Default: profile, email.
+	Scopes []string `yaml:"scopes,omitempty"`
+	// UsernameClaim names the ID token claim matched against local
+	// usernames. Default: preferred_username. With "email", the provider
+	// must also assert email_verified.
+	UsernameClaim string `yaml:"username_claim,omitempty"`
+	// DisplayName labels the console's sign-in button. Default: SSO.
+	DisplayName string `yaml:"display_name,omitempty"`
+	// RequireAMR, when set, refuses logins whose ID token amr claim names
+	// none of these methods (e.g. [mfa, hwk, otp]), so the provider must
+	// have used a second factor.
+	RequireAMR []string `yaml:"require_amr,omitempty"`
 }
 
 // WebAuthnConfig configures FIDO2/WebAuthn (YubiKey, etc.).

@@ -56,6 +56,9 @@ var Coverage = map[string]Cover{
 	"POST /api/v1/public/register/agent":                {Exempt: "agent self-registration; operators use the server CLI (orion-belt agent register)"},
 	"POST /api/v1/public/register/client":               {Exempt: "console self-service signup; operators use oadmin users create"},
 	"POST /api/v1/public/auth/browser-bootstrap/redeem": {Exempt: "redeemed by the browser after osh login opens it"},
+	"GET /api/v1/public/auth/oidc":                      {Exempt: "tells the console's login page whether to show the single sign-on button"},
+	"GET /api/v1/public/auth/oidc/login":                {Exempt: "browser redirect to the identity provider; CLIs sign in with SSH keys"},
+	"GET /api/v1/public/auth/oidc/callback":             {Exempt: "browser redirect back from the identity provider"},
 	"POST /api/v1/logout":                               {Exempt: "invalidates a browser session token; CLI credentials are API keys, revoked with osh api-keys revoke"},
 
 	// --- Current user ------------------------------------------------------

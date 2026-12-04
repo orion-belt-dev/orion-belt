@@ -231,6 +231,7 @@ func New(config *common.Config, logger *common.Logger) (*Server, error) {
 		RateLimitPerMinute:  config.Auth.RateLimitPerMinute,
 		CA:                  caAuthority,
 		Server:              config.Server,
+		OIDC:                config.Auth.OIDC,
 	})
 
 	if webAuthnConfigErr != "" {

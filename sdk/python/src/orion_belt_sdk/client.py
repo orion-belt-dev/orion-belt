@@ -57,6 +57,7 @@ from .types import (
     NotificationPrefsResult,
     NotificationTemplate,
     NotificationTemplateEntry,
+    OIDCInfo,
     PasswordLoginResult,
     Permission,
     PluginConfigResult,
@@ -274,6 +275,18 @@ class OrionBeltClient:
     def get_gateway_info(self) -> GatewayInfo:
         """Addresses the gateway advertises to clients and agents. Needs no credentials."""
         return cast(GatewayInfo, self.request("GET", "/gateway-info", auth=False))
+
+    def get_oidc_info(self) -> OIDCInfo:
+        """Whether the web console offers single sign-on, and how to start it. Needs no credentials."""
+        return cast(OIDCInfo, self.request("GET", "/public/auth/oidc", auth=False))
+
+    def oidc_login_url(self) -> str:
+        """Where a browser starts single sign-on.
+
+        The login and its callback are browser redirects that set and check a cookie,
+        so the SDK gives the URL to open rather than calling them.
+        """
+        return self.url("/public/auth/oidc/login")
 
     def get_version(self) -> VersionInfo:
         """The server's build version. Needs no credentials."""

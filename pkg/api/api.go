@@ -43,6 +43,7 @@ type APIServer struct {
 	recordingCrypt  *recording.Crypto
 	recorder        *recording.Recorder
 	webAuthn        *webauthn.WebAuthn
+	oidc            *oidcLogin
 	// webAuthnConfigErr is set when auth.webauthn.enabled was true but
 	// library init failed (bad rp_id / origins). Surfaced as an in-app
 	// notification so admins see it when they open the console.
@@ -92,6 +93,8 @@ type Options struct {
 	CA                 *ca.Authority
 	// Server is the gateway's server.* config block (advertise URLs for UI/agents).
 	Server common.ServerConfig
+	// OIDC is auth.oidc: single sign-on to the web console.
+	OIDC common.OIDCConfig
 }
 
 // NewAPIServer creates a new API server
@@ -135,6 +138,12 @@ func NewAPIServer(store database.Store, authService *auth.AuthService, logger *c
 		bootstrap:       newBootstrapStore(),
 		passwordTickets: newPasswordTicketStore(),
 		serverCfg:       opt.Server,
+	}
+
+	if login, err := newOIDCLogin(opt.OIDC); err != nil {
+		logger.Error("Single sign-on disabled: %v", err)
+	} else {
+		api.oidc = login
 	}
 
 	// Gin trusts X-Forwarded-For from every peer by default, which makes
@@ -221,6 +230,9 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		public.POST("/login", s.login)
 		public.POST("/login/key", s.loginWithKey)
 		public.POST("/login/token", s.loginJWT)
+		public.GET("/auth/oidc", s.getOIDCInfo)
+		public.GET("/auth/oidc/login", s.startOIDCLogin)
+		public.GET("/auth/oidc/callback", s.oidcCallback)
 	}
 
 	// Protected endpoints

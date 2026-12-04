@@ -542,6 +542,23 @@ func (c *Client) GetGatewayInfo(ctx context.Context) (*GatewayInfo, error) {
 	return &out, nil
 }
 
+// GetOIDCInfo reports whether the web console offers single sign-on and
+// how to start it. It needs no authentication.
+func (c *Client) GetOIDCInfo(ctx context.Context) (*OIDCInfo, error) {
+	var out OIDCInfo
+	if err := c.DoPublic(ctx, http.MethodGet, "/api/v1/public/auth/oidc", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// OIDCLoginURL is where a browser starts single sign-on. The login and its
+// callback are browser redirects that set and check a cookie, so the SDK
+// gives the URL to open rather than calling them.
+func (c *Client) OIDCLoginURL() string {
+	return c.fullURL("/api/v1/public/auth/oidc/login")
+}
+
 // GetSetupStatus returns first-run setup checklist status.
 func (c *Client) GetSetupStatus(ctx context.Context) (*SetupStatus, error) {
 	var out SetupStatus

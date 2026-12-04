@@ -207,6 +207,7 @@ func endpoints() []endpoint {
 		}, "PUT", "/api/v1/notifications/prefs", false, "", `{}`},
 		{"GetSetupStatus", func(ctx context.Context, c *Client) error { return ignore(c.GetSetupStatus(ctx)) }, "GET", "/api/v1/setup/status", false, "", `{}`},
 
+		{"GetOIDCInfo", func(ctx context.Context, c *Client) error { return ignore(c.GetOIDCInfo(ctx)) }, "GET", "/api/v1/public/auth/oidc", true, "", `{"enabled":false}`},
 		{"RedeemBrowserBootstrap", func(ctx context.Context, c *Client) error { return ignore(c.RedeemBrowserBootstrap(ctx, "abc")) }, "POST", "/api/v1/public/auth/browser-bootstrap/redeem", true, `"code":"abc"`, `{}`},
 		{"RegisterAgent", func(ctx context.Context, c *Client) error {
 			return ignore(c.RegisterAgent(ctx, RegisterAgentRequest{}))
@@ -340,6 +341,13 @@ func TestFullURL(t *testing.T) {
 		if got := c.fullURL(in); got != want {
 			t.Errorf("fullURL(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestOIDCLoginURL(t *testing.T) {
+	c, _ := NewClient("https://gw.example.com/")
+	if got := c.OIDCLoginURL(); got != "https://gw.example.com/api/v1/public/auth/oidc/login" {
+		t.Fatalf("OIDCLoginURL() = %q", got)
 	}
 }
 

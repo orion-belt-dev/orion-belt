@@ -140,4 +140,4 @@ OpenSSH: ssh alice+web-01@gateway
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Current |
 | [E2E_TEST_PLAN.md](E2E_TEST_PLAN.md) | QEMU lab QA |
 
-**Still open:** OIDC / SAML / LDAP, secrets vault, database gateway, HA, OPA. See [ROADMAP.md](ROADMAP.md#open-work--2026-10-25).
+**Still open:** SAML / LDAP and IdP group mapping (OIDC console sign-in is in [SETUP.md](SETUP.md#single-sign-on-oidc)), secrets vault, database gateway, HA, OPA. See [ROADMAP.md](ROADMAP.md#open-work--2026-10-25).

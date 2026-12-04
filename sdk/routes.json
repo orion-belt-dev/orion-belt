@@ -340,6 +340,18 @@
     "path": "/api/v1/public/auth/challenge"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/public/auth/oidc"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/auth/oidc/callback"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/auth/oidc/login"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/public/login"
   },

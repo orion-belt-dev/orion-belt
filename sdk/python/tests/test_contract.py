@@ -51,6 +51,7 @@ S = FakeSigner()
 
 ENDPOINTS: list[Endpoint] = [
     Endpoint("get_gateway_info", lambda c: c.get_gateway_info(), "GET", "/api/v1/gateway-info", public=True),
+    Endpoint("get_oidc_info", lambda c: c.get_oidc_info(), "GET", "/api/v1/public/auth/oidc", public=True),
     Endpoint("get_version", lambda c: c.get_version(), "GET", "/api/v1/version", public=True),
     Endpoint(
         "get_openapi_spec", lambda c: c.get_openapi_spec(), "GET", "/api/v1/openapi.yaml", public=True, response="openapi: 3.0.3"
@@ -542,8 +543,21 @@ def load_manifest() -> set[tuple[str, str]]:
     return {(r["method"], r["path"]) for r in json.loads(MANIFEST.read_text())}
 
 
+# Browser redirects that set and check a cookie; the SDK exposes the URL to open
+# (oidc_login_url) instead of a method that calls them.
+BROWSER_ONLY = {
+    ("GET", "/api/v1/public/auth/oidc/login"),
+    ("GET", "/api/v1/public/auth/oidc/callback"),
+}
+
+
+def test_oidc_login_url() -> None:
+    c = OrionBeltClient("https://gw.example.com/")
+    assert c.oidc_login_url() == "https://gw.example.com/api/v1/public/auth/oidc/login"
+
+
 def test_every_route_is_covered() -> None:
-    covered = {(e.method, e.route) for e in ENDPOINTS}
+    covered = {(e.method, e.route) for e in ENDPOINTS} | BROWSER_ONLY
     missing = sorted(load_manifest() - covered)
     assert not missing, f"routes with no SDK method: {missing}"
 

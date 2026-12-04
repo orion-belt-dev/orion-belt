@@ -455,6 +455,12 @@ UsageDashboard = TypedDict(
 )
 
 
+class OIDCInfo(TypedDict, total=False):
+    enabled: bool
+    display_name: str
+    login_url: str
+
+
 class GatewayInfo(TypedDict, total=False):
     public_url: str
     ui_url: str

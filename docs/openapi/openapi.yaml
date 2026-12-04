@@ -288,6 +288,68 @@ paths:
         "403":
           description: Password set but TOTP not enrolled
 
+  /api/v1/public/auth/oidc:
+    get:
+      tags: [Auth]
+      summary: Whether the console offers single sign-on
+      security: []
+      responses:
+        "200":
+          description: Single sign-on settings the login page needs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                properties:
+                  enabled: { type: boolean }
+                  display_name: { type: string, description: Label for the sign-in button }
+                  login_url: { type: string, example: /api/v1/public/auth/oidc/login }
+
+  /api/v1/public/auth/oidc/login:
+    get:
+      tags: [Auth]
+      summary: Start single sign-on (browser redirect)
+      description: |
+        Redirects the browser to the OpenID Connect provider (authorization
+        code flow with PKCE and a nonce). A short-lived `ob_oidc_state`
+        cookie binds the login to this browser. If the provider can't be
+        reached, redirects to `/ui/login?sso_error=provider_unavailable`.
+      security: []
+      responses:
+        "302":
+          description: To the provider, or back to the login page with `sso_error`
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/public/auth/oidc/callback:
+    get:
+      tags: [Auth]
+      summary: Finish single sign-on (browser redirect)
+      description: |
+        The provider redirects here. The server checks `state` against the
+        browser's cookie, redeems `code` with the PKCE verifier, verifies the
+        ID token (signature, issuer, audience, expiry, nonce, and `amr` when
+        `require_amr` is set) and matches the configured claim to an existing
+        local username. On success it redirects to `/ui/login?code=…` with a
+        single-use bootstrap code (redeemed by
+        `/public/auth/browser-bootstrap/redeem`), audited as
+        `auth.login.oidc`. Otherwise it redirects to
+        `/ui/login?sso_error=` with one of `expired`, `denied_by_provider`,
+        `invalid_response`, `no_account`, `mfa_required`,
+        `provider_unavailable` or `busy`. Refused logins for a known identity
+        are audited as `auth.login.oidc.denied`.
+      security: []
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "302":
+          description: To the login page with a bootstrap code or `sso_error`
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/public/auth/browser-bootstrap/redeem:
     post:
       tags: [Auth]

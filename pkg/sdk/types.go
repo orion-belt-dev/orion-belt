@@ -113,6 +113,13 @@ type RiskPolicy = common.RiskPolicy
 // TicketPolicy decides whether access requests must name a change ticket.
 type TicketPolicy = common.TicketPolicy
 
+// OIDCInfo says whether the console offers single sign-on.
+type OIDCInfo struct {
+	Enabled     bool   `json:"enabled"`
+	DisplayName string `json:"display_name,omitempty"`
+	LoginURL    string `json:"login_url,omitempty"`
+}
+
 // CapabilityDefinition is an admin-defined, named capability in its current
 // version.
 type CapabilityDefinition = common.CapabilityDefinition

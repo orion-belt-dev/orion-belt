@@ -3,12 +3,13 @@
 ## Current Status
 
 **Version:** v1.6.0
-**Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags. Identity providers (OIDC first), the secrets vault and the database gateway are next.
+**Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags. OIDC console sign-in is on `master`; IdP group mapping, the secrets vault and the database gateway are next.
 
 ## Unreleased on `master`
 
 - SIEM forwarding plugin: access, approval, login and session events to Splunk HEC or a JSON endpoint, with retry and backoff (#51)
 - Change tickets on access requests: optional or required `ticket_ref` with a format check, and a Jira plugin that opens or comments on issues (#52)
+- OIDC single sign-on for the web console: authorization code flow with PKCE, logins mapped to existing users, optional `amr` check ([SETUP.md](SETUP.md#single-sign-on-oidc), #11)
 - Capability definitions: admin-defined, named and versioned capabilities mapped to machines, logins and commands, with optimistic concurrency and archiving ([CAPABILITIES.md](CAPABILITIES.md), #55)
 
 ## Releases since v1.0.0
@@ -31,7 +32,7 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 
 | Issue | Size | Notes |
 |-------|------|-------|
-| #11 OIDC login for the web console | L | Unblocks #14, #15, #16, #18 |
+| #14 JIT provisioning, #15 group mapping, #16 de-provisioning, #18 SSH with IdP users | M–L | Build on OIDC sign-in (#11) |
 | #12 SAML login, #13 LDAP/AD sync | L | Independent of OIDC; need an IdP in the test lab |
 | #20 Secrets vault: storage | L | Reuses the recording AES-256-GCM approach; unblocks #21–#28 |
 | #42 OPA policy integration | L | Unblocks #46 and #56 |
@@ -51,7 +52,6 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 
 | Issue | Waits on |
 |-------|----------|
-| #14 JIT provisioning, #15 group mapping, #16 de-provisioning, #18 SSH with IdP users | #11 (or #12/#13) |
 | #21 credential injection, #22 scoped retrieval, #23–#25 rotation, #26 rotation failures, #27 Vault backend, #28 secret audit log | #20 |
 | #31 Cloud broker JIT workflow | #30 |
 | #35 query policy, #36 SQL audit log | #34 |
@@ -262,7 +262,7 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 
 ### After 1.0 — identity and bigger features
 
-- [ ] OIDC (Okta / Entra / Keycloak / Google / …)
+- [x] OIDC console sign-in (Okta / Entra / Keycloak / Google / …) ([SETUP.md](SETUP.md#single-sign-on-oidc), #11)
 - [ ] Map IdP groups to roles/grants (#15)
 - [x] Local break-glass admin (#17)
 - [ ] HA / DB replicas
@@ -344,7 +344,7 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 * **v1.3:** Capability catalog, CLI coverage for new endpoints, security hardening, packages for every Linux distro and clients for every OS (pkgs.orion-belt.dev)
 * **v1.4:** Compliance reports, explain-access, risk policy, anomaly flags, recording compression, break-glass admin, RDP/VNC and JIT Kubernetes access
 * **v1.5:** Python and TypeScript SDKs, agent remote management, permission editor, standardised API errors, AGPL-3.0-only, SLSA provenance
-* **Later:** OIDC (then SAML/LDAP), secrets vault, database gateway, HA, OPA — see [Open work](#open-work)
+* **Later:** IdP group mapping, SAML/LDAP, secrets vault, database gateway, HA, OPA — see [Open work](#open-work)
 
 ---
 
@@ -352,7 +352,7 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 
 Helpful directions right now:
 
-- OIDC + group mapping (#11, then #14–#16)
+- IdP group mapping and provisioning on top of OIDC sign-in (#14–#16)
 - Secrets vault (#20)
 - ServiceNow ticketing on top of the ticket policy (#52 shipped Jira)
 - Relationship graph explorer (#58)

@@ -42,6 +42,7 @@ import type {
   NotificationPrefsResult,
   NotificationTemplate,
   NotificationTemplateEntry,
+  OIDCInfo,
   PasswordLoginResult,
   Permission,
   PluginConfigResult,
@@ -317,6 +318,19 @@ export class OrionBeltClient {
   /** Addresses the gateway advertises to clients and agents. Needs no credentials. */
   getGatewayInfo(): Promise<GatewayInfo> {
     return this.request('GET', '/gateway-info', undefined, { auth: false });
+  }
+
+  /** Whether the web console offers single sign-on, and how to start it. Needs no credentials. */
+  getOidcInfo(): Promise<OIDCInfo> {
+    return this.request('GET', '/public/auth/oidc', undefined, { auth: false });
+  }
+
+  /**
+   * Where a browser starts single sign-on. The login and its callback are browser
+   * redirects that set and check a cookie, so the SDK gives the URL to open.
+   */
+  oidcLoginUrl(): string {
+    return this.url('/public/auth/oidc/login');
   }
 
   /** The server's build version. Needs no credentials. */

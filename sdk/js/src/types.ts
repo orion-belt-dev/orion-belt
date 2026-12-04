@@ -443,6 +443,12 @@ export type UsageDashboard = {
   top_targets?: TopTarget[];
 };
 
+export type OIDCInfo = {
+  enabled: boolean;
+  display_name?: string;
+  login_url?: string;
+};
+
 export type GatewayInfo = {
   public_url?: string;
   ui_url?: string;

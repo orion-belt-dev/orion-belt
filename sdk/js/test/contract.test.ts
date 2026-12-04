@@ -31,6 +31,7 @@ type Endpoint = {
 
 const ENDPOINTS: Endpoint[] = [
   { name: "getGatewayInfo", call: (c) => c.getGatewayInfo(), method: "GET", route: "/api/v1/gateway-info", public: true },
+  { name: "getOidcInfo", call: (c) => c.getOidcInfo(), method: "GET", route: "/api/v1/public/auth/oidc", public: true },
   { name: "getVersion", call: (c) => c.getVersion(), method: "GET", route: "/api/v1/version", public: true },
   { name: "getOpenApiSpec", call: (c) => c.getOpenApiSpec(), method: "GET", route: "/api/v1/openapi.yaml", public: true, response: "openapi: 3.0.3" },
   { name: "getOpenApiIndex", call: (c) => c.getOpenApiIndex(), method: "GET", route: "/api/v1/openapi.json", public: true },
@@ -160,8 +161,16 @@ function manifest(): Set<string> {
   return new Set(routes.map((r) => `${r.method} ${r.path}`));
 }
 
+// Browser redirects that set and check a cookie; the SDK exposes the URL to
+// open (oidcLoginUrl) instead of a method that calls them.
+const BROWSER_ONLY = ['GET /api/v1/public/auth/oidc/login', 'GET /api/v1/public/auth/oidc/callback'];
+
 describe('route coverage', () => {
-  const covered = new Set(ENDPOINTS.map((e) => `${e.method} ${e.route}`));
+  const covered = new Set([...ENDPOINTS.map((e) => `${e.method} ${e.route}`), ...BROWSER_ONLY]);
+
+  it('gives the single sign-on URL to open', () => {
+    assert.equal(new OrionBeltClient({ baseUrl: 'https://gw.example.com' }).oidcLoginUrl(), 'https://gw.example.com/api/v1/public/auth/oidc/login');
+  });
 
   it('every route is covered', () => {
     const missing = [...manifest()].filter((r) => !covered.has(r)).toSorted();
