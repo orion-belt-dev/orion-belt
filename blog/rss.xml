@@ -4,10 +4,66 @@
         <title>Orion Belt Blog</title>
         <link>https://orion-belt.dev/blog</link>
         <description>Orion Belt Blog</description>
-        <lastBuildDate>Sun, 29 Nov 2026 15:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Sat, 05 Dec 2026 18:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
+        <item>
+            <title><![CDATA[Orion Belt 1.7 — single sign-on, change tickets and a SIEM feed]]></title>
+            <link>https://orion-belt.dev/blog/orion-belt-v1-7</link>
+            <guid>https://orion-belt.dev/blog/orion-belt-v1-7</guid>
+            <pubDate>Sat, 05 Dec 2026 18:00:00 GMT</pubDate>
+            <description><![CDATA[Orion Belt 1.7 signs people in to the console through an OpenID Connect provider, ties access requests to change tickets with an optional Jira plugin, forwards events to Splunk or any JSON endpoint, and adds named, versioned capability definitions.]]></description>
+            <content:encoded><![CDATA[<p><strong>Orion Belt 1.7</strong> connects the gateway to the systems around it: your
+identity provider for console sign-in, your ticketing system for access
+requests, and your SIEM for the audit trail.</p>
+<!-- -->
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sign-in-with-your-identity-provider">Sign in with your identity provider<a href="https://orion-belt.dev/blog/orion-belt-v1-7#sign-in-with-your-identity-provider" class="hash-link" aria-label="Direct link to Sign in with your identity provider" title="Direct link to Sign in with your identity provider" translate="no">​</a></h2>
+<p>The console can sign people in through an OpenID Connect provider such as
+Okta, Microsoft Entra ID, Keycloak or Google. Once <code>auth.oidc</code> is set in
+<code>server.yaml</code>, the login page shows a <strong>Sign in with …</strong> button next to the
+password, security key and device code options.</p>
+<p>The provider proves who someone is; Orion Belt still decides what they can
+do. A provider login has to match an existing Orion Belt user, by default on
+<code>preferred_username</code>, so nobody gets an account just by having one at the
+provider. Matching on <code>email</code> requires the provider to mark it verified. The
+gateway uses the authorization code flow with PKCE and a nonce, and
+<code>require_amr</code> refuses logins that didn't use a second factor at the provider.
+<code>osh</code>, <code>ocp</code> and <code>oadmin</code> keep signing in with SSH keys. See
+<a class="" href="https://orion-belt.dev/docs/guides/single-sign-on">Single sign-on</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="change-tickets-on-access-requests">Change tickets on access requests<a href="https://orion-belt.dev/blog/orion-belt-v1-7#change-tickets-on-access-requests" class="hash-link" aria-label="Direct link to Change tickets on access requests" title="Direct link to Change tickets on access requests" translate="no">​</a></h2>
+<p>An access request can name the change ticket it's made under:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">osh root@db-01 --request-access </span><span class="token parameter variable" style="color:#36acaa">--reason</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">"Rotate replica certs"</span><span class="token plain"> </span><span class="token parameter variable" style="color:#36acaa">--ticket</span><span class="token plain"> CHG-1042</span><br></div></code></pre></div></div>
+<p>The console's request forms have a <strong>Change ticket</strong> field too. Admins can
+require a ticket, check it against a pattern, and turn references into links
+with a URL template. The <code>jira-tickets</code> plugin opens a Jira issue for a
+request that has none, or comments on the issue a request names, and records
+who approved it and for how long. Jira Cloud and Data Center both work. See
+<a class="" href="https://orion-belt.dev/docs/guides/change-tickets">Change tickets and Jira</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="events-to-your-siem">Events to your SIEM<a href="https://orion-belt.dev/blog/orion-belt-v1-7#events-to-your-siem" class="hash-link" aria-label="Direct link to Events to your SIEM" title="Direct link to Events to your SIEM" translate="no">​</a></h2>
+<p>The <code>siem-forwarder</code> plugin sends access requests, grants, logins and
+session starts and ends to Splunk's HTTP Event Collector or to any endpoint
+that accepts a JSON array. Hooks only queue events, so a slow SIEM never
+slows a login. Failed batches are retried with backoff, every event carries
+an <code>id</code> to deduplicate on, and the token stays tied to the endpoint's host.
+See <a class="" href="https://orion-belt.dev/docs/guides/siem-forwarding">SIEM forwarding</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="capability-definitions">Capability definitions<a href="https://orion-belt.dev/blog/orion-belt-v1-7#capability-definitions" class="hash-link" aria-label="Direct link to Capability definitions" title="Direct link to Capability definitions" translate="no">​</a></h2>
+<p>Admins and operators can give a name people understand, such as "restart
+payment service", to the machines, logins and commands it stands for. Every
+save is a new version, an edit made from an outdated version is refused
+instead of overwriting someone else's, and archived definitions stay
+readable. Definitions describe access; they don't grant it yet. See
+<a class="" href="https://orion-belt.dev/docs/guides/capability-definitions">Capability definitions</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="also-in-17">Also in 1.7<a href="https://orion-belt.dev/blog/orion-belt-v1-7#also-in-17" class="hash-link" aria-label="Direct link to Also in 1.7" title="Direct link to Also in 1.7" translate="no">​</a></h2>
+<p>The Python and TypeScript SDKs 1.2.0 cover the new routes. The
+<a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.7.0" target="_blank" rel="noopener noreferrer" class="">release notes</a>
+list everything.</p>]]></content:encoded>
+            <category>Security</category>
+            <category>Compliance</category>
+            <category>Observability</category>
+            <category>PAM</category>
+            <category>Self-hosted</category>
+        </item>
         <item>
             <title><![CDATA[Orion Belt 1.6 — clusters and remote desktops from Add agent]]></title>
             <link>https://orion-belt.dev/blog/orion-belt-v1-6</link>
@@ -1355,58 +1411,6 @@ write to. A gateway does this by design.</p>
             <category>SSH</category>
             <category>PAM</category>
             <category>Self-hosted</category>
-        </item>
-        <item>
-            <title><![CDATA[Join Orion Belt early operators — first self-hosted SSH PAM deployments]]></title>
-            <link>https://orion-belt.dev/blog/looking-for-early-operators</link>
-            <guid>https://orion-belt.dev/blog/looking-for-early-operators</guid>
-            <pubDate>Wed, 08 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[We are looking for the first ~20 teams and labs running Orion Belt v1.0. Get install help, influence the roadmap, and help shape a self-hosted Teleport alternative for SSH.]]></description>
-            <content:encoded><![CDATA[<p>GitHub stars are a lagging indicator. The leading indicator we care about is simple: <strong>are serious people deploying Orion Belt and telling us what breaks?</strong></p>
-<!-- -->
-<p>This is an open call for <strong>early operators</strong> — roughly the first twenty labs or small teams running v1.0 as a real <strong>self-hosted SSH PAM / bastion</strong> path.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="who-we-want">Who we want<a href="https://orion-belt.dev/blog/looking-for-early-operators#who-we-want" class="hash-link" aria-label="Direct link to Who we want" title="Direct link to Who we want" translate="no">​</a></h2>
-<ul>
-<li class="">Homelab / self-hosting users with more than one Linux box</li>
-<li class="">Small company SRE/DevOps teams needing recording + JIT without SaaS</li>
-<li class="">Security engineers evaluating a <strong>Teleport alternative</strong> for SSH-only scope</li>
-<li class="">People willing to file reproducible bugs (Docker quickstart welcome)</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="who-we-are-not-optimizing-for-yet">Who we are not optimizing for (yet)<a href="https://orion-belt.dev/blog/looking-for-early-operators#who-we-are-not-optimizing-for-yet" class="hash-link" aria-label="Direct link to Who we are not optimizing for (yet)" title="Direct link to Who we are not optimizing for (yet)" translate="no">​</a></h2>
-<ul>
-<li class="">Enterprises needing HA + OIDC + multi-protocol on day one</li>
-<li class="">Teams whose policy rules out AGPL software (<a class="" href="https://orion-belt.dev/blog/orion-belt-agpl">license notes</a>; Orion Belt moved from Commons Clause to the AGPL v3.0 in 1.5.0)</li>
-<li class="">Drive-by “please add my niche protocol” without deploying SSH first</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-you-get">What you get<a href="https://orion-belt.dev/blog/looking-for-early-operators#what-you-get" class="hash-link" aria-label="Direct link to What you get" title="Direct link to What you get" translate="no">​</a></h2>
-<ul>
-<li class="">Direct help on <a href="https://discord.gg/w62S8jxTHJ" target="_blank" rel="noopener noreferrer" class="">Discord</a> when agents will not dial out</li>
-<li class="">Faster eyes on your issues and PRs</li>
-<li class="">Input on roadmap sequencing (OIDC, HA, etc.)</li>
-<li class="">Optional public credit as an early operator</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-we-ask">What we ask<a href="https://orion-belt.dev/blog/looking-for-early-operators#what-we-ask" class="hash-link" aria-label="Direct link to What we ask" title="Direct link to What we ask" translate="no">​</a></h2>
-<ol>
-<li class="">Complete <a class="" href="https://orion-belt.dev/docs/quickstart/try-in-10-minutes">Try in 10 minutes</a></li>
-<li class="">Leave it running on something you actually use (even a homelab VM)</li>
-<li class="">Open GitHub issues with versions, logs, and repro steps</li>
-<li class="">Tell us if docs lied</li>
-</ol>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-to-raise-your-hand">How to raise your hand<a href="https://orion-belt.dev/blog/looking-for-early-operators#how-to-raise-your-hand" class="hash-link" aria-label="Direct link to How to raise your hand" title="Direct link to How to raise your hand" translate="no">​</a></h2>
-<ul>
-<li class="">Message in Discord</li>
-<li class="">Open a <a href="https://github.com/orion-belt-dev/orion-belt/discussions" target="_blank" rel="noopener noreferrer" class="">GitHub Discussion</a></li>
-<li class="">Or comment on an issue that you are running v1.0 in anger</li>
-</ul>
-<p>Metrics we track privately for the first month: install attempts, active deployments, external issues — not vanity follower counts. Background: <a class="" href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam">lessons building PAM</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="https://orion-belt.dev/blog/looking-for-early-operators#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
-<ul>
-<li class=""><a class="" href="https://orion-belt.dev/blog/welcome-orion-belt-v1">v1.0 announcement</a></li>
-<li class=""><a class="" href="https://orion-belt.dev/blog/why-reverse-ssh-agents">Why reverse SSH agents</a></li>
-</ul>]]></content:encoded>
-            <category>Self-hosted</category>
-            <category>Ops</category>
-            <category>PAM</category>
         </item>
     </channel>
 </rss>
