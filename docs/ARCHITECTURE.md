@@ -21,13 +21,14 @@
 │  │ • Pubkey / FIDO sk-*       │   │ • JWT / API key / session       │  │
 │  │ • user+machine routing     │   │ • WebAuthn / TOTP MFA           │  │
 │  │ • Session + PTY forward    │   │ • Terminal WS / file browser    │  │
+│  │                            │   │ • OIDC sign-in for the console  │  │
 │  └───────────┬────────────────┘   └─────────────────────────────────┘  │
 │              │                                                         │
 │  ┌───────────▼────────┐  ┌──────────────┐  ┌────────────────────────┐  │
-│  │ Auth / Authz       │  │ Recorder     │  │ Plugins (Slack/email/  │  │
-│  │ ReBAC + OpenFGA    │  │ AES optional │  │ webhook/audit)         │  │
-│  │ Roles: admin/…     │  │ + retention  │  └────────────────────────┘  │
-│  └───────────┬────────┘  └──────────────┘                              │
+│  │ Auth / Authz       │  │ Recorder     │  │ Plugins: ChatOps,      │  │
+│  │ ReBAC + OpenFGA    │  │ AES optional │  │ email, webhook, audit, │  │
+│  │ Roles: admin/…     │  │ + retention  │  │ SIEM, Jira tickets     │  │
+│  └───────────┬────────┘  └──────────────┘  └────────────────────────┘  │
 │              ▼                                                         │
 │  ┌──────────────────────────────────────────────────────────┐          │
 │  │ PostgreSQL: users, keys, webauthn, machines, sessions,   │          │
@@ -80,12 +81,22 @@ Admins send `orion:status`, `orion:reload`, `orion:drain`/`undrain` and `orion:u
 ### 10. Access decisions and risk
 `/access/explain` reports why a user can or can't reach a machine. Access requests carry risk signals, and a risk policy can auto-approve or escalate them; anomalies are flagged, never blocked. See [RISK.md](RISK.md) and [COMPLIANCE_REPORTS.md](COMPLIANCE_REPORTS.md).
 
+### 11. Single sign-on
+The console can sign people in through an OpenID Connect provider: authorization code flow with PKCE and a nonce, a short state cookie, and ID token verification before the username claim is read. A provider login must match an existing user; it never creates one. `osh`, `ocp` and `oadmin` keep using SSH keys. See [SETUP.md](SETUP.md#single-sign-on-oidc).
+
+### 12. Change tickets and integrations
+An access request can carry a `ticket_ref`, and the ticket policy can require one and check its format. Plugins receive the same hook events as the audit log: `jira-tickets` opens or comments on issues, `siem-forwarder` queues events in memory and delivers them in order to Splunk HEC or a JSON endpoint with retry and backoff, and the ChatOps plugin posts approve and reject buttons. A plugin's stored secrets stay tied to its destination host. See [PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md).
+
+### 13. Capability definitions
+Admins describe what access is for as named, versioned definitions mapped to machines (by ID or tags), logins and commands. Every save is a new immutable version, edits use optimistic concurrency, and archived definitions stay readable. Definitions do not grant access by themselves. See [CAPABILITIES.md](CAPABILITIES.md).
+
 ## Key Features
 
 **Security**: SSH encryption, pubkey/FIDO auth, MFA, ReBAC/OpenFGA, session recording, audit logs, risk policy.  
 **Scalability**: Reverse-tunnel agents; single gateway for many machines.  
 **Auditability**: Recordings, audit API, access-request and permission history, SOC2/ISO 27001/PCI reports.  
-**Flexibility**: Temporary grants, tags, plugins, OpenSSH and CLI clients; SSH, SCP, RDP, VNC and Kubernetes.
+**Flexibility**: Temporary grants, tags, plugins, OpenSSH and CLI clients; SSH, SCP, RDP, VNC and Kubernetes.  
+**Integrations**: OIDC single sign-on, change tickets with Jira, SIEM forwarding, ChatOps approvals.
 
 ## Data Flow Example
 
