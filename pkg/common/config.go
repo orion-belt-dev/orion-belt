@@ -222,7 +222,8 @@ type AuthConfig struct {
 
 // OIDCConfig configures single sign-on to the web console through an OpenID
 // Connect provider (authorization code flow with PKCE). A provider login is
-// mapped to an existing local user; it never creates one.
+// mapped to the local user of the same name; Provision decides whether one
+// is created when there is none.
 type OIDCConfig struct {
 	Enabled bool `yaml:"enabled"`
 	// Issuer is the provider's issuer URL; its discovery document is read
@@ -245,6 +246,29 @@ type OIDCConfig struct {
 	// none of these methods (e.g. [mfa, hwk, otp]), so the provider must
 	// have used a second factor.
 	RequireAMR []string `yaml:"require_amr,omitempty"`
+	// GroupsClaim names the ID token claim listing the user's groups, used
+	// by provisioning rules and group mappings. Default: groups. Most
+	// providers send it only when asked for a scope such as "groups".
+	GroupsClaim string `yaml:"groups_claim,omitempty"`
+	// Provision creates a local user on the first sign-in of someone who
+	// has none.
+	Provision OIDCProvisionConfig `yaml:"provision,omitempty"`
+}
+
+// OIDCProvisionConfig decides who gets an account on first sign-in. A user
+// is created only when every allow list that is set matches and no denied
+// group does. At least one allow list is required, so turning provisioning
+// on never admits every account the provider knows.
+type OIDCProvisionConfig struct {
+	Enabled bool `yaml:"enabled"`
+	// AllowedDomains admits users whose verified email claim is in one of
+	// these domains (exact match, case-insensitive).
+	AllowedDomains []string `yaml:"allowed_domains,omitempty"`
+	// AllowedGroups admits users in at least one of these groups.
+	AllowedGroups []string `yaml:"allowed_groups,omitempty"`
+	// DeniedGroups refuses users in any of these groups, whatever the
+	// allow lists say.
+	DeniedGroups []string `yaml:"denied_groups,omitempty"`
 }
 
 // WebAuthnConfig configures FIDO2/WebAuthn (YubiKey, etc.).

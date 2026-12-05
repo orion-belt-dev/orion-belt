@@ -78,10 +78,10 @@ Okta, Microsoft Entra ID, Keycloak or Google. The login page then shows a
 PKCE and a nonce, and verifies the ID token's signature, issuer, audience and
 expiry.
 
-A provider login is matched to an **existing** Orion Belt user: the configured
-claim must equal a local username. Nobody gets an account from the provider
-alone. Create users first (`oadmin users create`), with the usernames the
-provider asserts. CLIs keep signing in with SSH keys.
+A provider login is matched to the Orion Belt user whose username equals the
+configured claim. By default nobody gets an account from the provider alone:
+create users first (`oadmin users create`) with the usernames the provider
+asserts, or turn on provisioning (below). CLIs keep signing in with SSH keys.
 
 Register a web application (confidential client) with the provider, with this
 redirect URI:
@@ -129,6 +129,77 @@ auth:
   missing second factor is audited as `auth.login.oidc.denied`.
 - A sign-in has to finish on the gateway it started on (its state is kept in
   memory for ten minutes).
+
+#### Creating users on first sign-in
+
+With `provision.enabled`, a first sign-in from someone with no account creates
+one with the `user` role, no password and no SSH key:
+
+```yaml
+auth:
+  oidc:
+    # …
+    scopes: [profile, email, groups]   # most providers send groups only when asked
+    groups_claim: "groups"             # default
+    provision:
+      enabled: true
+      allowed_domains: [example.com]   # verified email claim in one of these
+      allowed_groups: [orion-users]    # member of at least one of these
+      denied_groups: [suspended]       # refused whatever the allow lists say
+```
+
+- Every allow list that is set must match, and no denied group may. At least
+  one allow list is required; the gateway refuses to enable provisioning
+  without one.
+- `allowed_domains` needs the provider to assert `email_verified`.
+- A username containing `+`, `%` or whitespace is refused: the gateway reads
+  `alice+web-01` as user `alice` on machine `web-01`, so such an account could
+  not sign in over SSH. Email-style usernames such as `alice@example.com` work
+  (`ssh -p 2222 alice@example.com@gateway-host`).
+- Each account created is audited as `user.provision`; a refused sign-in as
+  `auth.login.oidc.denied` with a `provision_*` reason.
+- The new user signs in to the console and enrolls an SSH key under
+  **Security > SSH keys**. Enrolled keys work for `osh login`, the gateway and
+  SSH certificates as they do for any other account.
+
+#### Mapping groups to roles and grants
+
+A group mapping gives members of a provider group a role, a machine grant, or
+both. Manage mappings under **Users > Single sign-on groups** or with
+`oadmin idp-mappings`:
+
+```bash
+oadmin idp-mappings create --group prod-dba --role operator
+oadmin idp-mappings create --group prod-dba --tag env=prod --access ssh --remote-user postgres
+oadmin idp-mappings list
+```
+
+- Mappings are applied at every sign-in through the provider, for new and
+  existing accounts alike. A grant selected by tag covers machines tagged
+  later, from the next sign-in.
+- When a sign-in stops listing a group, the grants that only that group
+  justified are revoked. Grants shared by two mappings stay while one of them
+  still matches.
+- A mapping raises a role (the highest matching role wins). It lowers a role
+  only if an earlier sign-in gave it and no admin has changed it since.
+- Grants and roles an admin set by hand are never changed or taken over.
+- Creating, editing or deleting a mapping applies at once to every user who
+  has signed in through the provider, using the groups from their last
+  sign-in. Deleting a mapping removes the access it gave before the mapping
+  itself.
+- Only admins can change mappings, since a mapping can give the admin role.
+  Operators can list them.
+- Each change is audited: `idp.mapping.create|update|delete` for the mapping,
+  and `idp.grant.add`, `idp.grant.update`, `idp.grant.revoke` and
+  `idp.role.change` for what it did to each user, with the trigger and the
+  groups.
+- Removals are seen at the next sign-in or mapping change. Orion Belt does not
+  poll the provider, so someone removed from a group keeps the mapped access
+  until one of those happens: remove the user in Orion Belt for an immediate
+  cut-off.
+- If a sign-in's group sync fails (for example the database is unreachable),
+  the sign-in is refused rather than letting someone in with access the
+  provider may have withdrawn.
 
 ### Start the service
 

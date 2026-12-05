@@ -56,6 +56,14 @@ tags:
       immutable version and archiving replaces deletion, so a stored
       (definition, version) reference always resolves. Commands are recorded,
       not enforced.
+  - name: Identity Provider
+    description: |
+      Group mappings give members of an identity-provider group a role, a
+      machine grant, or both. Access is applied at each single sign-on and
+      taken away when a sign-in stops listing the group. A mapping raises a
+      role but lowers only a role it gave; grants made by hand are never
+      changed. Changes are audited as `idp.grant.add`, `idp.grant.update`,
+      `idp.grant.revoke` and `idp.role.change`, with the trigger and groups.
   - name: Sessions
   - name: Audit
   - name: Reports
@@ -330,9 +338,12 @@ paths:
         The provider redirects here. The server checks `state` against the
         browser's cookie, redeems `code` with the PKCE verifier, verifies the
         ID token (signature, issuer, audience, expiry, nonce, and `amr` when
-        `require_amr` is set) and matches the configured claim to an existing
-        local username. On success it redirects to `/ui/login?code=…` with a
-        single-use bootstrap code (redeemed by
+        `require_amr` is set) and matches the configured claim to a local
+        username. With `provision.enabled`, a first sign-in the allow and deny
+        rules admit creates the user, audited as `user.provision`. Every
+        sign-in then applies the IdP group mappings to the groups claim
+        (see Identity Provider). On success it redirects to `/ui/login?code=…`
+        with a single-use bootstrap code (redeemed by
         `/public/auth/browser-bootstrap/redeem`), audited as
         `auth.login.oidc`. Otherwise it redirects to
         `/ui/login?sso_error=` with one of `expired`, `denied_by_provider`,
@@ -1402,6 +1413,99 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CapabilityDefinition"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/admin/idp-group-mappings:
+    get:
+      tags: [Identity Provider]
+      summary: List IdP group mappings (admin or operator)
+      responses:
+        "200":
+          description: Mappings by group
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IdPGroupMapping"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Identity Provider]
+      summary: Create an IdP group mapping (admin)
+      description: |
+        Audited as `idp.mapping.create`, then applied at once to every user
+        who has signed in through the provider, from the groups their last
+        sign-in listed. A 500 means the mapping is saved but could not be
+        applied to every user; each user's next sign-in retries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdPGroupMappingInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdPGroupMapping"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/idp-group-mappings/{id}:
+    put:
+      tags: [Identity Provider]
+      summary: Replace an IdP group mapping (admin)
+      description: Audited as `idp.mapping.update` and applied to known users like a new mapping.
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdPGroupMappingInput"
+      responses:
+        "200":
+          description: Saved mapping
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdPGroupMapping"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Identity Provider]
+      summary: Delete an IdP group mapping (admin)
+      description: |
+        Takes away the roles and grants the mapping gave known users, then
+        deletes it, audited as `idp.mapping.delete`. If the access cannot be
+        removed from every user, the mapping is kept and the call answers
+        500; retry it.
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "204":
+          description: Deleted
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3734,6 +3838,52 @@ components:
         created_by: { type: string }
         updated_at: { type: string, format: date-time }
         updated_by: { type: string }
+    IdPGrant:
+      type: object
+      description: Machine access a group mapping gives. Exactly one of `machine_id` and `machine_tags` is set.
+      required: [access_type]
+      properties:
+        machine_id:
+          type: string
+        machine_tags:
+          type: object
+          description: Selects every machine carrying all of these tags, including machines added later.
+          maxProperties: 10
+          additionalProperties: { type: string }
+        access_type:
+          type: string
+          enum: [ssh, scp, both, rdp, vnc, k8s]
+        remote_users:
+          type: array
+          description: Logins, or for k8s namespace/role scopes. Required for ssh/scp/both; empty for rdp and vnc.
+          maxItems: 20
+          items: { type: string }
+    IdPGroupMappingInput:
+      type: object
+      description: Set `role`, `grant`, or both.
+      required: [group]
+      properties:
+        group:
+          type: string
+          maxLength: 255
+          description: Group name exactly as the provider's groups claim lists it.
+        role:
+          type: string
+          enum: [admin, operator, auditor, user]
+          description: Role to give members. With several matching mappings the highest role wins.
+        grant:
+          $ref: "#/components/schemas/IdPGrant"
+    IdPGroupMapping:
+      type: object
+      properties:
+        id: { type: string }
+        group: { type: string }
+        role: { type: string }
+        grant:
+          $ref: "#/components/schemas/IdPGrant"
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     CapabilityVersion:
       type: object
       properties:

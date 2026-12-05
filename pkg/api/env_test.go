@@ -18,6 +18,7 @@ import (
 
 	"github.com/orion-belt-dev/orion-belt/internal/pgtest"
 	"github.com/orion-belt-dev/orion-belt/pkg/auth"
+	"github.com/orion-belt-dev/orion-belt/pkg/ca"
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
 	"github.com/orion-belt-dev/orion-belt/pkg/database"
 	"github.com/orion-belt-dev/orion-belt/pkg/plugin"
@@ -378,4 +379,16 @@ func writeFile(t *testing.T, dir, name, content string) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// enableTestCA gives the server an SSH CA over the env's store. The master
+// key is built rather than written out: it is a fixture, not a secret.
+func (e *env) enableTestCA() *ca.Authority {
+	e.t.Helper()
+	authority, err := ca.New(common.SSHCAConfig{Enabled: true, MasterKey: strings.Repeat("0123456789abcdef", 2)}, e.store, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.srv.ca = authority
+	return authority
 }

@@ -108,6 +108,20 @@ type Store interface {
 	ListCapabilityVersions(ctx context.Context, id string) ([]*common.CapabilityVersion, error)
 	GetCapabilityVersion(ctx context.Context, id string, version int) (*common.CapabilityVersion, error)
 
+	// Identity-provider group mappings, the grants they made and what each
+	// user's last provider sign-in said.
+	ListIdPGroupMappings(ctx context.Context) ([]*common.IdPGroupMapping, error)
+	GetIdPGroupMapping(ctx context.Context, id string) (*common.IdPGroupMapping, error)
+	CreateIdPGroupMapping(ctx context.Context, m *common.IdPGroupMapping) error
+	UpdateIdPGroupMapping(ctx context.Context, m *common.IdPGroupMapping) error
+	DeleteIdPGroupMapping(ctx context.Context, id string) error
+	ListIdPMappedGrants(ctx context.Context, userID string) ([]*common.IdPMappedGrant, error)
+	LinkIdPMappedGrant(ctx context.Context, permissionID, mappingID string) error
+	UnlinkIdPMappedGrant(ctx context.Context, permissionID, mappingID string) error
+	GetIdPUserSync(ctx context.Context, userID string) (*common.IdPUserSync, error)
+	PutIdPUserSync(ctx context.Context, sync *common.IdPUserSync) error
+	ListIdPUserSyncs(ctx context.Context) ([]*common.IdPUserSync, error)
+
 	// Admin-set boundary that user preferences are resolved within (singleton).
 	GetNotificationPolicy(ctx context.Context) (*common.NotificationPolicy, error)
 	UpsertNotificationPolicy(ctx context.Context, policy *common.NotificationPolicy) error

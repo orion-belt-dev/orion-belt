@@ -128,6 +128,7 @@ The console must support:
 - Dashboard usage analytics: access volume, approval latency (avg/p50/p95), and top targets over a selected window
 - Sessions list + timed cast playback + download
 - Users / agents / **Add agent** install script
+- **Single sign-on groups** card on `/users`: admins add, edit and delete IdP group mappings (role and/or machine grant); operators see them read-only
 - Audit / security (MFA enroll/confirm, SSH keys list)
 
 ### Build & ship

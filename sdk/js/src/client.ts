@@ -29,6 +29,8 @@ import type {
   FileUploadResponse,
   GatewayInfo,
   GrantPermissionRequest,
+  IdPGroupMapping,
+  IdPGroupMappingInput,
   IssuedCert,
   JWTLoginResult,
   KubeReconcileResult,
@@ -753,6 +755,26 @@ export class OrionBeltClient {
   /** Hides a definition from new use; its versions stay readable. */
   archiveCapabilityDefinition(id: string): Promise<CapabilityDefinition> {
     return this.request('DELETE', `/admin/capability-definitions/${seg(id)}`);
+  }
+
+  /** Returns the identity-provider group mappings (admins and operators). */
+  listIdPGroupMappings(): Promise<IdPGroupMapping[]> {
+    return this.list('/admin/idp-group-mappings');
+  }
+
+  /** Adds a mapping and applies it to every user who signed in through the provider (admins). */
+  createIdPGroupMapping(mapping: IdPGroupMappingInput): Promise<IdPGroupMapping> {
+    return this.request('POST', '/admin/idp-group-mappings', mapping);
+  }
+
+  /** Replaces a mapping and applies the change (admins). */
+  updateIdPGroupMapping(id: string, mapping: IdPGroupMappingInput): Promise<IdPGroupMapping> {
+    return this.request('PUT', `/admin/idp-group-mappings/${seg(id)}`, mapping);
+  }
+
+  /** Removes the access a mapping gave, then the mapping (admins). */
+  async deleteIdPGroupMapping(id: string): Promise<void> {
+    await this.request('DELETE', `/admin/idp-group-mappings/${seg(id)}`);
   }
 
   // Sessions, audit, reporting

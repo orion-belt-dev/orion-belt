@@ -60,6 +60,22 @@
     "path": "/api/v1/admin/capability-definitions/:id"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/admin/idp-group-mappings"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/idp-group-mappings"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/idp-group-mappings/:id"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/idp-group-mappings/:id"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/admin/machines"
   },

@@ -264,6 +264,32 @@ class CapabilityDefinition(TypedDict, total=False):
     updated_by: str
 
 
+class IdPGrant(TypedDict, total=False):
+    # Exactly one of machine_id and machine_tags is set.
+    machine_id: str
+    machine_tags: dict[str, str]
+    access_type: str
+    remote_users: list[str]
+
+
+class IdPGroupMappingInput(TypedDict, total=False):
+    # Group name as the provider's groups claim lists it.
+    group: str
+    # Set role, grant, or both.
+    role: str
+    grant: IdPGrant
+
+
+class IdPGroupMapping(TypedDict, total=False):
+    id: str
+    group: str
+    role: str
+    grant: IdPGrant
+    created_by: str
+    created_at: str
+    updated_at: str
+
+
 class CapabilityVersion(TypedDict, total=False):
     definition_id: str
     version: int

@@ -79,23 +79,34 @@ func (a *AuthService) AuthenticateUser(ctx context.Context, username string, pub
 		return nil, fmt.Errorf("authentication failed")
 	}
 
-	if matchSSHKey(publicKey, user.PublicKey) {
-		a.logger.Info("User authenticated: %s (primary key, type=%s)", authUser, publicKey.Type())
+	if name, ok := a.UserKeyMatches(ctx, user, publicKey); ok {
+		a.logger.Info("User authenticated: %s (key=%s type=%s)", authUser, name, publicKey.Type())
 		return user, nil
-	}
-
-	keys, err := a.store.ListUserSSHKeys(ctx, user.ID)
-	if err == nil {
-		for _, k := range keys {
-			if matchSSHKey(publicKey, k.PublicKey) {
-				a.logger.Info("User authenticated: %s (key=%s type=%s)", authUser, k.Name, publicKey.Type())
-				return user, nil
-			}
-		}
 	}
 
 	a.logger.Warn("Public key mismatch for user: %s (presented type=%s)", authUser, publicKey.Type())
 	return nil, fmt.Errorf("authentication failed")
+}
+
+// UserKeyMatches reports whether presented is one of user's SSH keys: the
+// primary key on the account or a key enrolled under it, which is the only
+// kind a user created by single sign-on has. name is "primary" or the
+// enrolled key's name.
+func (a *AuthService) UserKeyMatches(ctx context.Context, user *common.User, presented ssh.PublicKey) (name string, ok bool) {
+	if matchSSHKey(presented, user.PublicKey) {
+		return "primary", true
+	}
+	keys, err := a.store.ListUserSSHKeys(ctx, user.ID)
+	if err != nil {
+		a.logger.Warn("Listing SSH keys of %s failed: %v", user.Username, err)
+		return "", false
+	}
+	for _, k := range keys {
+		if matchSSHKey(presented, k.PublicKey) {
+			return k.Name, true
+		}
+	}
+	return "", false
 }
 
 func matchSSHKey(presented ssh.PublicKey, authorizedLine string) bool {
@@ -277,6 +288,23 @@ func (a *AuthService) GrantPermission(ctx context.Context, userID, machineID, ac
 
 	a.logger.Info("Permission granted: user=%s, machine=%s, type=%s, remote_users=%v",
 		userID, machineID, accessType, remoteUsers)
+	return nil
+}
+
+// CreateGrant stores a new grant as given, without GrantPermission's merge
+// into an existing grant for the same user, machine and type, so the
+// caller knows the grant's ID.
+func (a *AuthService) CreateGrant(ctx context.Context, permission *common.Permission) error {
+	if err := a.store.CreatePermission(ctx, permission); err != nil {
+		return fmt.Errorf("failed to create permission: %w", err)
+	}
+	if a.authorizer != nil {
+		if err := a.authorizer.WriteGrant(ctx, permission.UserID, permission.MachineID, permission.AccessType); err != nil {
+			a.logger.Warn("Failed to write OpenFGA tuple: %v", err)
+		}
+	}
+	a.logger.Info("Permission granted: user=%s, machine=%s, type=%s, remote_users=%v",
+		permission.UserID, permission.MachineID, permission.AccessType, permission.RemoteUsers)
 	return nil
 }
 

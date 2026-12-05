@@ -30,7 +30,7 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 
 | Issue | Size | Notes |
 |-------|------|-------|
-| #14 JIT provisioning, #15 group mapping, #16 de-provisioning, #18 SSH with IdP users | M–L | Build on OIDC sign-in (#11) |
+| #16 de-provisioning: background poll | S–M | Removal at sign-in and on mapping changes shipped; a poll needs stored refresh tokens or a provider directory API |
 | #12 SAML login, #13 LDAP/AD sync | L | Independent of OIDC; need an IdP in the test lab |
 | #20 Secrets vault: storage | L | Reuses the recording AES-256-GCM approach; unblocks #21–#28 |
 | #42 OPA policy integration | L | Unblocks #46 and #56 |
@@ -261,7 +261,7 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 ### After 1.0 — identity and bigger features
 
 - [x] OIDC console sign-in (Okta / Entra / Keycloak / Google / …) ([SETUP.md](SETUP.md#single-sign-on-oidc), #11)
-- [ ] Map IdP groups to roles/grants (#15)
+- [x] Map IdP groups to roles/grants ([SETUP.md](SETUP.md#mapping-groups-to-roles-and-grants), #15)
 - [x] Local break-glass admin (#17)
 - [ ] HA / DB replicas
 - [x] JIT access (TTL, `access_type`, reject notify, stale expiry)
