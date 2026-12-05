@@ -49,6 +49,7 @@ happens in your %[1]s client, against the target.`, name, protocol),
 	cmd.Flags().StringVar(&listen, "listen", "127.0.0.1:0", "local address to listen on (port 0 picks a free one)")
 	cmd.Flags().BoolVarP(&request, "request-access", "r", false, "request "+protocol+" access first and wait for approval")
 	cmd.Flags().StringVar(&reason, "reason", "", "reason for the access request")
+	cmd.Flags().StringVar(&accessTicket, "ticket", "", ticketFlagUsage)
 	cmd.Flags().IntVarP(&duration, "duration", "d", 3600, "requested access duration in seconds")
 	return cmd
 }
@@ -69,6 +70,7 @@ func runTunnel(protocol, viewer, machine, listen string, request bool, reason st
 	if err != nil {
 		return err
 	}
+	sshClient.TicketRef = accessTicket
 
 	if request {
 		if err := sshClient.RequestAccessType(machine, protocol, reason, duration); err != nil {

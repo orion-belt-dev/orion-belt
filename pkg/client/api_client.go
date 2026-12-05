@@ -61,6 +61,7 @@ type AccessRequest struct {
 	ReviewedAt  *time.Time `json:"reviewed_at"`
 	ReviewedBy  *string    `json:"reviewed_by"`
 	ExpiresAt   *time.Time `json:"expires_at"`
+	TicketRef   string     `json:"ticket_ref,omitempty"`
 }
 
 // NewAPIClient creates a new API client with authentication

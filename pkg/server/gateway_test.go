@@ -380,8 +380,8 @@ func TestGateway_Accessors(t *testing.T) {
 	if h.srv.GetStore() == nil || h.srv.GetAuthService() == nil || h.srv.GetPluginManager() == nil {
 		t.Error("accessor returned nil")
 	}
-	if len(h.srv.GetPluginManager().List()) != 5 {
-		t.Errorf("built-in plugins = %d, want 5", len(h.srv.GetPluginManager().List()))
+	if len(h.srv.GetPluginManager().List()) != 7 {
+		t.Errorf("built-in plugins = %d, want 7", len(h.srv.GetPluginManager().List()))
 	}
 }
 

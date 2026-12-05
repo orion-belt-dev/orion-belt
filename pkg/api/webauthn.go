@@ -330,7 +330,7 @@ func (s *APIServer) webauthnLoginFinish(c *gin.Context) {
 	resp := gin.H{
 		"session_token": rawToken,
 		"expires_at":    httpSession.ExpiresAt,
-		"user":          enrichLoginUser(user),
+		"user":          s.enrichLoginUser(user),
 	}
 	if s.jwt != nil && s.jwt.Enabled() {
 		if token, exp, err := s.jwt.Issue(user.ID, user.Username, user.IsAdmin); err == nil {

@@ -168,6 +168,22 @@ func endpoints() []endpoint {
 		{"ExportReportDefault", func(ctx context.Context, c *Client) error { return ignore(c.ExportReport(ctx, "access", "")) }, "GET", "/api/v1/reports/access/export", false, "", `csv`},
 		{"GetRiskPolicy", func(ctx context.Context, c *Client) error { return ignore(c.GetRiskPolicy(ctx)) }, "GET", "/api/v1/admin/risk-policy", false, "", `{}`},
 		{"PutRiskPolicy", func(ctx context.Context, c *Client) error { return ignore(c.PutRiskPolicy(ctx, RiskPolicy{})) }, "PUT", "/api/v1/admin/risk-policy", false, `"auto_approve"`, `{}`},
+		{"GetTicketPolicy", func(ctx context.Context, c *Client) error { return ignore(c.GetTicketPolicy(ctx)) }, "GET", "/api/v1/ticket-policy", false, "", `{}`},
+		{"PutTicketPolicy", func(ctx context.Context, c *Client) error {
+			return ignore(c.PutTicketPolicy(ctx, TicketPolicy{Required: true}))
+		}, "PUT", "/api/v1/admin/ticket-policy", false, `"required":true`, `{}`},
+		{"ListCapabilityDefinitions", func(ctx context.Context, c *Client) error { return ignore(c.ListCapabilityDefinitions(ctx, false)) }, "GET", "/api/v1/capability-definitions", false, "", `[]`},
+		{"ListCapabilityDefinitionsArchived", func(ctx context.Context, c *Client) error { return ignore(c.ListCapabilityDefinitions(ctx, true)) }, "GET", "/api/v1/capability-definitions?archived=true", false, "", `[]`},
+		{"GetCapabilityDefinition", func(ctx context.Context, c *Client) error { return ignore(c.GetCapabilityDefinition(ctx, "c1")) }, "GET", "/api/v1/capability-definitions/c1", false, "", `{}`},
+		{"ListCapabilityVersions", func(ctx context.Context, c *Client) error { return ignore(c.ListCapabilityVersions(ctx, "c1")) }, "GET", "/api/v1/capability-definitions/c1/versions", false, "", `[]`},
+		{"GetCapabilityVersion", func(ctx context.Context, c *Client) error { return ignore(c.GetCapabilityVersion(ctx, "c1", 2)) }, "GET", "/api/v1/capability-definitions/c1/versions/2", false, "", `{}`},
+		{"CreateCapabilityDefinition", func(ctx context.Context, c *Client) error {
+			return ignore(c.CreateCapabilityDefinition(ctx, CapabilityDefinitionInput{Name: "Read logs"}))
+		}, "POST", "/api/v1/admin/capability-definitions", false, `"name":"Read logs"`, `{}`},
+		{"UpdateCapabilityDefinition", func(ctx context.Context, c *Client) error {
+			return ignore(c.UpdateCapabilityDefinition(ctx, "c1", CapabilityDefinitionInput{Name: "Read logs", Version: 3}))
+		}, "PUT", "/api/v1/admin/capability-definitions/c1", false, `"version":3`, `{}`},
+		{"ArchiveCapabilityDefinition", func(ctx context.Context, c *Client) error { return ignore(c.ArchiveCapabilityDefinition(ctx, "c1")) }, "DELETE", "/api/v1/admin/capability-definitions/c1", false, "", `{}`},
 		{"ListAnomalies", func(ctx context.Context, c *Client) error { return ignore(c.ListAnomalies(ctx, 5, "u1")) }, "GET", "/api/v1/anomalies?limit=5&user_id=u1", false, "", `[]`},
 		{"ExplainAccess", func(ctx context.Context, c *Client) error {
 			return ignore(c.ExplainAccess(ctx, "web-01", "root", "", "bob"))
@@ -191,6 +207,7 @@ func endpoints() []endpoint {
 		}, "PUT", "/api/v1/notifications/prefs", false, "", `{}`},
 		{"GetSetupStatus", func(ctx context.Context, c *Client) error { return ignore(c.GetSetupStatus(ctx)) }, "GET", "/api/v1/setup/status", false, "", `{}`},
 
+		{"GetOIDCInfo", func(ctx context.Context, c *Client) error { return ignore(c.GetOIDCInfo(ctx)) }, "GET", "/api/v1/public/auth/oidc", true, "", `{"enabled":false}`},
 		{"RedeemBrowserBootstrap", func(ctx context.Context, c *Client) error { return ignore(c.RedeemBrowserBootstrap(ctx, "abc")) }, "POST", "/api/v1/public/auth/browser-bootstrap/redeem", true, `"code":"abc"`, `{}`},
 		{"RegisterAgent", func(ctx context.Context, c *Client) error {
 			return ignore(c.RegisterAgent(ctx, RegisterAgentRequest{}))
@@ -324,6 +341,13 @@ func TestFullURL(t *testing.T) {
 		if got := c.fullURL(in); got != want {
 			t.Errorf("fullURL(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestOIDCLoginURL(t *testing.T) {
+	c, _ := NewClient("https://gw.example.com/")
+	if got := c.OIDCLoginURL(); got != "https://gw.example.com/api/v1/public/auth/oidc/login" {
+		t.Fatalf("OIDCLoginURL() = %q", got)
 	}
 }
 

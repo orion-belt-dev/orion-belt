@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth, useHomePath } from "../auth/AuthContext";
 import { api } from "../lib/api";
 import { b64urlToBuf, bufToB64url } from "../lib/format";
@@ -15,6 +16,24 @@ type LoginResp = {
 };
 
 type Method = "device" | "webauthn" | "password";
+
+type OIDCInfo = { enabled: boolean; display_name?: string; login_url?: string };
+
+// Why single sign-on sent the browser back, keyed by the server's sso_error.
+const SSO_ERRORS: Record<string, string> = {
+  provider_unavailable: "The identity provider could not be reached. Try again in a minute, or sign in another way.",
+  denied_by_provider: "The identity provider did not complete the sign-in.",
+  expired: "That sign-in took too long or was opened in another browser. Start again.",
+  invalid_response: "The identity provider's answer could not be verified. Ask an admin to check the SSO settings.",
+  no_account: "Your identity provider account has no matching Orion Belt user. Ask an admin to create one with the same username.",
+  mfa_required: "Sign in to your identity provider with a second factor, then try again.",
+  busy: "Too many sign-ins are in progress. Try again in a minute.",
+};
+
+function ssoErrorMessage(code: string | null): string {
+  if (!code) return "";
+  return SSO_ERRORS[code] || "Single sign-on failed. Try again, or sign in another way.";
+}
 
 function preparePublicKeyOptions(publicKey: Record<string, unknown>) {
   const pk = { ...publicKey } as Record<string, unknown>;
@@ -52,7 +71,13 @@ export function LoginPage() {
   }, [needTotp]);
   const [code, setCode] = useState(searchParams.get("code") || "");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => ssoErrorMessage(searchParams.get("sso_error")));
+  const sso = useQuery({
+    queryKey: ["oidc-info"],
+    queryFn: () => api<OIDCInfo>("/public/auth/oidc"),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
   // Redeem a code passed in the URL once. Codes are single-use, so the ref
   // stops a second attempt from a re-render or StrictMode's double mount.
@@ -180,6 +205,17 @@ export function LoginPage() {
         <div className="muted mono" style={{ marginBottom: "1rem", fontSize: "0.75rem" }}>
           {ver}
         </div>
+
+        {sso.data?.enabled && sso.data.login_url ? (
+          <>
+            <a className="btn block" href={sso.data.login_url} style={{ textAlign: "center", textDecoration: "none" }}>
+              Sign in with {sso.data.display_name || "SSO"}
+            </a>
+            <p className="muted" style={{ textAlign: "center", margin: "0.75rem 0", fontSize: "0.85rem" }}>
+              or sign in with an Orion Belt credential
+            </p>
+          </>
+        ) : null}
 
         <div className="row" style={{ marginBottom: "1rem", flexWrap: "wrap", gap: "0.4rem" }}>
           {(

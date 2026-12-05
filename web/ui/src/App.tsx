@@ -17,6 +17,7 @@ import { AuditPage } from "./pages/AuditPage";
 import { FilesPage } from "./pages/FilesPage";
 import { SecurityPage } from "./pages/SecurityPage";
 import { PermissionsPage } from "./pages/PermissionsPage";
+import { CapabilityDefinitionsPage } from "./pages/CapabilityDefinitionsPage";
 import { PluginsPage } from "./pages/PluginsPage";
 import { NAV } from "./lib/nav";
 
@@ -142,6 +143,14 @@ export default function App() {
           element={
             <RoleGate id="permissions">
               <PermissionsPage />
+            </RoleGate>
+          }
+        />
+        <Route
+          path="capability-definitions"
+          element={
+            <RoleGate id="capability-definitions">
+              <CapabilityDefinitionsPage />
             </RoleGate>
           }
         />

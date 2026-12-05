@@ -22,6 +22,8 @@ type SSHClient struct {
 	// Status, when set, receives messages the user should see while a
 	// forward runs, such as losing and regaining the gateway connection.
 	Status func(msg string)
+	// TicketRef, when set, names the change ticket on access requests.
+	TicketRef string
 }
 
 func (c *SSHClient) status(msg string) {
@@ -290,6 +292,9 @@ func (c *SSHClient) requestAccess(target, targetMachine, accessType string, remo
 	if accessType != "" {
 		request["access_type"] = accessType
 	}
+	if c.TicketRef != "" {
+		request["ticket_ref"] = c.TicketRef
+	}
 
 	accessReq, err := apiClient.CreateAccessRequest(request)
 	if err != nil {
@@ -299,6 +304,9 @@ func (c *SSHClient) requestAccess(target, targetMachine, accessType string, remo
 	fmt.Printf("Access request submitted for %s\n", target)
 	fmt.Printf("Request ID: %s\n", accessReq.ID)
 	fmt.Printf("Reason: %s\n", reason)
+	if accessReq.TicketRef != "" {
+		fmt.Printf("Ticket: %s\n", accessReq.TicketRef)
+	}
 	fmt.Printf("Duration: %d seconds\n", duration)
 	fmt.Println("\nWaiting for admin approval...")
 

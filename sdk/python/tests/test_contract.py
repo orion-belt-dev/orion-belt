@@ -51,6 +51,7 @@ S = FakeSigner()
 
 ENDPOINTS: list[Endpoint] = [
     Endpoint("get_gateway_info", lambda c: c.get_gateway_info(), "GET", "/api/v1/gateway-info", public=True),
+    Endpoint("get_oidc_info", lambda c: c.get_oidc_info(), "GET", "/api/v1/public/auth/oidc", public=True),
     Endpoint("get_version", lambda c: c.get_version(), "GET", "/api/v1/version", public=True),
     Endpoint(
         "get_openapi_spec", lambda c: c.get_openapi_spec(), "GET", "/api/v1/openapi.yaml", public=True, response="openapi: 3.0.3"
@@ -337,6 +338,60 @@ ENDPOINTS: list[Endpoint] = [
         "/api/v1/admin/risk-policy",
         body_has='"auto_approve"',
     ),
+    Endpoint("get_ticket_policy", lambda c: c.get_ticket_policy(), "GET", "/api/v1/ticket-policy"),
+    Endpoint(
+        "put_ticket_policy",
+        lambda c: c.put_ticket_policy({"required": True, "pattern": "CHG-[0-9]+"}),
+        "PUT",
+        "/api/v1/admin/ticket-policy",
+        body_has='"required": true',
+    ),
+    Endpoint(
+        "list_capability_definitions",
+        lambda c: c.list_capability_definitions(include_archived=True),
+        "GET",
+        "/api/v1/capability-definitions",
+        response="[]",
+    ),
+    Endpoint(
+        "get_capability_definition",
+        lambda c: c.get_capability_definition("c1"),
+        "GET",
+        "/api/v1/capability-definitions/:id",
+    ),
+    Endpoint(
+        "list_capability_versions",
+        lambda c: c.list_capability_versions("c1"),
+        "GET",
+        "/api/v1/capability-definitions/:id/versions",
+        response="[]",
+    ),
+    Endpoint(
+        "get_capability_version",
+        lambda c: c.get_capability_version("c1", 2),
+        "GET",
+        "/api/v1/capability-definitions/:id/versions/:version",
+    ),
+    Endpoint(
+        "create_capability_definition",
+        lambda c: c.create_capability_definition({"name": "Read logs", "targets": []}),
+        "POST",
+        "/api/v1/admin/capability-definitions",
+        body_has='"name": "Read logs"',
+    ),
+    Endpoint(
+        "update_capability_definition",
+        lambda c: c.update_capability_definition("c1", {"name": "Read logs", "version": 3}),
+        "PUT",
+        "/api/v1/admin/capability-definitions/:id",
+        body_has='"version": 3',
+    ),
+    Endpoint(
+        "archive_capability_definition",
+        lambda c: c.archive_capability_definition("c1"),
+        "DELETE",
+        "/api/v1/admin/capability-definitions/:id",
+    ),
     Endpoint("list_sessions", lambda c: c.list_sessions("active"), "GET", "/api/v1/sessions", response="[]"),
     Endpoint("list_active_sessions", lambda c: c.list_active_sessions(), "GET", "/api/v1/sessions/active", response="[]"),
     Endpoint("get_session", lambda c: c.get_session("s1"), "GET", "/api/v1/sessions/:id"),
@@ -488,8 +543,21 @@ def load_manifest() -> set[tuple[str, str]]:
     return {(r["method"], r["path"]) for r in json.loads(MANIFEST.read_text())}
 
 
+# Browser redirects that set and check a cookie; the SDK exposes the URL to open
+# (oidc_login_url) instead of a method that calls them.
+BROWSER_ONLY = {
+    ("GET", "/api/v1/public/auth/oidc/login"),
+    ("GET", "/api/v1/public/auth/oidc/callback"),
+}
+
+
+def test_oidc_login_url() -> None:
+    c = OrionBeltClient("https://gw.example.com/")
+    assert c.oidc_login_url() == "https://gw.example.com/api/v1/public/auth/oidc/login"
+
+
 def test_every_route_is_covered() -> None:
-    covered = {(e.method, e.route) for e in ENDPOINTS}
+    covered = {(e.method, e.route) for e in ENDPOINTS} | BROWSER_ONLY
     missing = sorted(load_manifest() - covered)
     assert not missing, f"routes with no SDK method: {missing}"
 

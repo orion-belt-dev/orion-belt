@@ -2,6 +2,9 @@ package api
 
 import (
 	"net/http"
+	"reflect"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -50,9 +53,22 @@ func (s *APIServer) updatePluginConfig(c *gin.Context) {
 	// its real stored value, so the UI never has to force a full retype of
 	// every credential just to flip one unrelated field or the enabled
 	// toggle.
+	//
+	// The exception is a destination that moved to another host: secrets
+	// entered for the old one are not sent to the new one unless typed again.
+	var changedKeys []string
 	if existing, err := s.store.GetPluginSetting(ctx, name); err == nil {
 		schemaSecrets, _ := s.pluginManager.SchemaSecrets(name)
+		destinations, _ := s.pluginManager.SchemaDestinations(name)
+		if keys := plugin.SecretsToReenter(req.Config, existing.Config, schemaSecrets, destinations); len(keys) > 0 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error":   "The destination changed, so stored secrets are not sent to it. Enter again: " + strings.Join(keys, ", "),
+				"reenter": keys,
+			})
+			return
+		}
 		req.Config = plugin.ReconcileConfig(req.Config, existing.Config, schemaSecrets)
+		changedKeys = changedConfigKeys(req.Config, existing.Config)
 	}
 
 	configErr := s.pluginManager.Configure(ctx, name, req.Config)
@@ -67,7 +83,11 @@ func (s *APIServer) updatePluginConfig(c *gin.Context) {
 		return
 	}
 
-	s.recordAudit(c, "plugin.configure", "plugin:"+name, map[string]interface{}{"enabled": req.Enabled})
+	details := map[string]interface{}{"enabled": req.Enabled}
+	if changedKeys != nil {
+		details["changed_keys"] = changedKeys // names only, never values
+	}
+	s.recordAudit(c, "plugin.configure", "plugin:"+name, details)
 
 	info, err := s.pluginManager.Info(name)
 	if err != nil {
@@ -148,4 +168,22 @@ func (s *APIServer) pluginWebhook(c *gin.Context) {
 	req := c.Request.Clone(c.Request.Context())
 	req.URL.Path = proxyPath
 	handler.ServeHTTP(c.Writer, req)
+}
+
+// changedConfigKeys lists the top-level keys whose values differ between the
+// stored and the new config, for the audit log.
+func changedConfigKeys(newConfig, oldConfig map[string]interface{}) []string {
+	keys := []string{}
+	for k, v := range newConfig {
+		if old, ok := oldConfig[k]; !ok || !reflect.DeepEqual(old, v) {
+			keys = append(keys, k)
+		}
+	}
+	for k := range oldConfig {
+		if _, ok := newConfig[k]; !ok {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	return keys
 }

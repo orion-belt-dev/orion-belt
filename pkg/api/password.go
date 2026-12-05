@@ -186,7 +186,7 @@ func (s *APIServer) clearPassword(c *gin.Context) {
 		return
 	}
 	_ = s.store.CreateAuditLog(ctx, common.NewAuditLog(user.ID, "auth.password.clear", "user:"+user.ID, c.ClientIP(), nil))
-	c.JSON(http.StatusOK, gin.H{"message": "password cleared", "password_set": false, "must_set_password": true})
+	c.JSON(http.StatusOK, gin.H{"message": "password cleared", "password_set": false, "must_set_password": s.oidc == nil})
 }
 
 // loginWithPassword is a two-step password+TOTP login.
@@ -285,13 +285,13 @@ func (s *APIServer) loginWithPassword(c *gin.Context) {
 		"session_token":     resp.SessionToken,
 		"access_token":      resp.AccessToken,
 		"expires_at":        resp.ExpiresAt,
-		"user":              enrichLoginUser(user),
+		"user":              s.enrichLoginUser(user),
 		"password_set":      true,
 		"must_set_password": false,
 	})
 }
 
-func enrichLoginUser(user *common.User) gin.H {
+func (s *APIServer) enrichLoginUser(user *common.User) gin.H {
 	return gin.H{
 		"id":                user.ID,
 		"username":          user.Username,
@@ -301,6 +301,6 @@ func enrichLoginUser(user *common.User) gin.H {
 		"mfa_enabled":       user.MFAEnabled,
 		"webauthn_enabled":  user.WebAuthnEnabled,
 		"password_set":      user.HasPassword(),
-		"must_set_password": !user.HasPassword(),
+		"must_set_password": s.mustSetPassword(user),
 	}
 }

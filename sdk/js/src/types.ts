@@ -107,6 +107,7 @@ export type AccessRequest = {
   expires_at?: string;
   risk_signals?: RiskSignals;
   risk_decision?: RiskDecision;
+  ticket_ref?: string;
 };
 
 export type Session = {
@@ -212,6 +213,60 @@ export type RiskPolicy = {
   escalate?: EscalateRule;
   updated_at?: string;
   updated_by?: string;
+};
+
+export type TicketPolicy = {
+  required?: boolean;
+  /** Regular expression the whole reference must match. */
+  pattern?: string;
+  /** Link for a reference; {ticket} stands for the reference. */
+  url_template?: string;
+  updated_at?: string;
+  updated_by?: string;
+};
+
+export type CapabilityTarget = {
+  /** Exactly one of machine_id and machine_tags is set. */
+  machine_id?: string;
+  machine_tags?: Record<string, string>;
+  access_type: string;
+  remote_users?: string[];
+  /** Recorded with each version, not enforced. */
+  commands?: string[];
+};
+
+export type CapabilityDefinitionInput = {
+  name: string;
+  description?: string;
+  targets: CapabilityTarget[];
+  relationships?: string[];
+  /** The version an update is based on; omit on create. */
+  version?: number;
+};
+
+export type CapabilityDefinition = {
+  id: string;
+  name: string;
+  description?: string;
+  targets: CapabilityTarget[];
+  relationships?: string[];
+  version: number;
+  archived_at?: string;
+  created_at: string;
+  created_by?: string;
+  updated_at: string;
+  updated_by?: string;
+};
+
+export type CapabilityVersion = {
+  definition_id: string;
+  version: number;
+  name: string;
+  description?: string;
+  targets: CapabilityTarget[];
+  relationships?: string[];
+  created_at: string;
+  created_by?: string;
 };
 
 export type AccessAnomaly = {
@@ -388,6 +443,12 @@ export type UsageDashboard = {
   top_targets?: TopTarget[];
 };
 
+export type OIDCInfo = {
+  enabled: boolean;
+  display_name?: string;
+  login_url?: string;
+};
+
 export type GatewayInfo = {
   public_url?: string;
   ui_url?: string;
@@ -451,6 +512,7 @@ export type PluginConfigField = {
   label?: string;
   type?: string;
   secret?: boolean;
+  destination?: boolean;
   required?: boolean;
   placeholder?: string;
   help?: string;
@@ -576,6 +638,7 @@ export type CreateAccessRequestRequest = {
   duration?: number;
   access_type?: string;
   remote_users?: string[];
+  ticket_ref?: string;
 };
 
 export type CreateUserRequest = {

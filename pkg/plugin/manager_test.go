@@ -277,6 +277,21 @@ func TestManager_InfoAndListInfo(t *testing.T) {
 	}
 }
 
+func TestManager_SchemaDestinations(t *testing.T) {
+	m := newTestManager(t)
+	_ = m.Register(&richPlugin{basicPlugin: basicPlugin{name: "rich"}})
+	_ = m.Register(&basicPlugin{name: "plain"})
+	if got, err := m.SchemaDestinations("rich"); err != nil || len(got) != 0 {
+		t.Errorf("SchemaDestinations(rich) = %v, %v", got, err)
+	}
+	if got, err := m.SchemaDestinations("plain"); err != nil || got != nil {
+		t.Errorf("SchemaDestinations(plain) = %v, %v; want nil, nil", got, err)
+	}
+	if _, err := m.SchemaDestinations("missing"); err == nil {
+		t.Error("SchemaDestinations(missing) succeeded")
+	}
+}
+
 func TestManager_SchemaSecrets(t *testing.T) {
 	m := newTestManager(t)
 	_ = m.Register(&richPlugin{basicPlugin: basicPlugin{name: "rich"}})

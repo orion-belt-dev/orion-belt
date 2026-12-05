@@ -36,6 +36,17 @@ auth:
     rp_id: "orion.example.com"
     origins:
       - "https://orion.example.com"
+  # Single sign-on to the web console (docs/SETUP.md#single-sign-on-oidc).
+  # Provider logins map to existing users by username; none are created.
+  oidc:
+    enabled: false
+    issuer: "https://example.okta.com/oauth2/default"
+    client_id: ""
+    client_secret: ""
+    redirect_url: "https://orion.example.com/api/v1/public/auth/oidc/callback"
+    display_name: "SSO"
+    # username_claim: "preferred_username"
+    # require_amr: [mfa]
   openfga:
     enabled: false
     api_url: "http://localhost:8081"

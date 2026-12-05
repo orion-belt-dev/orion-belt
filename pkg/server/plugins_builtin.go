@@ -1,12 +1,20 @@
 package server
 
 import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/orion-belt-dev/orion-belt/pkg/common"
+	"github.com/orion-belt-dev/orion-belt/pkg/database"
 	"github.com/orion-belt-dev/orion-belt/pkg/plugin"
 
 	auditlogger "github.com/orion-belt-dev/orion-belt/plugins/audit-logger"
 	chatops "github.com/orion-belt-dev/orion-belt/plugins/chatops-access-request"
 	emailnotifications "github.com/orion-belt-dev/orion-belt/plugins/email-notifications"
+	jiratickets "github.com/orion-belt-dev/orion-belt/plugins/jira-tickets"
 	slacknotify "github.com/orion-belt-dev/orion-belt/plugins/notification"
+	siemforwarder "github.com/orion-belt-dev/orion-belt/plugins/siem-forwarder"
 	webhooknotifications "github.com/orion-belt-dev/orion-belt/plugins/webhook-notifications"
 )
 
@@ -24,6 +32,8 @@ func registerBuiltinPlugins(m *plugin.Manager) error {
 		emailnotifications.NewPlugin(),
 		webhooknotifications.NewPlugin(),
 		chatops.NewPlugin(),
+		siemforwarder.NewPlugin(),
+		jiratickets.NewPlugin(),
 	} {
 		if err := m.Register(p); err != nil {
 			return err
@@ -38,4 +48,31 @@ func registerBuiltinPlugins(m *plugin.Manager) error {
 // "enabled" but inert until someone visits the UI.
 var defaultPluginConfigs = map[string]map[string]interface{}{
 	"audit-logger": {"log_path": "/var/log/orion-belt/audit-plugin.log"},
+}
+
+// ticketRecorder lets ticketing plugins record the ticket they opened on the
+// access request it was opened for. A reference already on the request is
+// kept, and each link is audited.
+func ticketRecorder(store database.Store, logger *common.Logger) plugin.TicketRecorder {
+	return func(ctx context.Context, requestID, ticketRef string) (bool, error) {
+		ref := common.NormalizeTicketRef(ticketRef)
+		if ref == "" {
+			return false, errors.New("empty ticket reference")
+		}
+		var nopolicy *common.TicketPolicy
+		if err := nopolicy.CheckTicketRef(ref); err != nil {
+			return false, fmt.Errorf("invalid ticket reference: %w", err)
+		}
+		set, err := store.SetAccessRequestTicket(ctx, requestID, ref)
+		if err != nil || !set {
+			return set, err
+		}
+		entry := common.NewAuditLog("", "access.ticket_link", "access_request:"+requestID, "", map[string]interface{}{
+			"ticket_ref": ref,
+		})
+		if err := store.CreateAuditLog(ctx, entry); err != nil {
+			logger.Warn("Failed to audit ticket %s on access request %s: %v", ref, requestID, err)
+		}
+		return true, nil
+	}
 }

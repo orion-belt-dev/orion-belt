@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -200,7 +201,7 @@ func (p *testPlugin) Initialize(_ context.Context, cfg map[string]interface{}) e
 }
 func (p *testPlugin) Shutdown(context.Context) error { return nil }
 func (p *testPlugin) ConfigSchema() []plugin.ConfigField {
-	return []plugin.ConfigField{{Key: "endpoint", Type: "string"}, {Key: "credential", Type: "string", Secret: true}}
+	return []plugin.ConfigField{{Key: "endpoint", Type: "string", Destination: true}, {Key: "credential", Type: "string", Secret: true}}
 }
 func (p *testPlugin) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -232,10 +233,26 @@ func TestPlugins_ConfigureEnableDisableAndWebhook(t *testing.T) {
 		t.Error("secret returned in clear")
 	}
 
-	// Resubmitting the masked placeholder keeps the stored secret.
-	r = e.do("PUT", base+"/config", e.adminKey, map[string]any{"enabled": true, "config": map[string]any{"endpoint": "https://y", "credential": cfg["credential"]}})
+	// Resubmitting the masked placeholder keeps the stored secret, also when
+	// only the endpoint's path changes.
+	r = e.do("PUT", base+"/config", e.adminKey, map[string]any{"enabled": true, "config": map[string]any{"endpoint": "https://x/v2", "credential": cfg["credential"]}})
 	e.expect(r, 200)
-	if p.config["credential"] != "s3cr3t-value-123" || p.config["endpoint"] != "https://y" {
+	if p.config["credential"] != "s3cr3t-value-123" || p.config["endpoint"] != "https://x/v2" {
+		t.Errorf("plugin got %v", p.config)
+	}
+	if got := e.lastAudit("plugin.configure", "s3cr3t-value-123").Metadata["changed_keys"]; fmt.Sprint(got) != "[endpoint]" {
+		t.Errorf("changed_keys = %v", got)
+	}
+
+	// Moving the endpoint to another host does not carry the secret over.
+	r = e.do("PUT", base+"/config", e.adminKey, map[string]any{"enabled": true, "config": map[string]any{"endpoint": "https://y", "credential": cfg["credential"]}})
+	e.expect(r, 400)
+	if fmt.Sprint(r.obj(t)["reenter"]) != "[credential]" || p.config["endpoint"] != "https://x/v2" {
+		t.Errorf("host change: %s, plugin has %v", r.body, p.config)
+	}
+	r = e.do("PUT", base+"/config", e.adminKey, map[string]any{"enabled": true, "config": map[string]any{"endpoint": "https://y", "credential": "n3w-secret-value-456"}})
+	e.expect(r, 200)
+	if p.config["credential"] != "n3w-secret-value-456" || p.config["endpoint"] != "https://y" {
 		t.Errorf("plugin got %v", p.config)
 	}
 

@@ -70,6 +70,66 @@ auth:
 - After restarting, register a key under **Security > WebAuthn**, then choose
   **Security key** on the login page.
 
+### Single sign-on (OIDC)
+
+The console can sign people in through an OpenID Connect provider such as
+Okta, Microsoft Entra ID, Keycloak or Google. The login page then shows a
+**Sign in with …** button. The gateway uses the authorization code flow with
+PKCE and a nonce, and verifies the ID token's signature, issuer, audience and
+expiry.
+
+A provider login is matched to an **existing** Orion Belt user: the configured
+claim must equal a local username. Nobody gets an account from the provider
+alone. Create users first (`oadmin users create`), with the usernames the
+provider asserts. CLIs keep signing in with SSH keys.
+
+Register a web application (confidential client) with the provider, with this
+redirect URI:
+
+```text
+https://orion.example.com/api/v1/public/auth/oidc/callback
+```
+
+Then configure `auth.oidc` in `server.yaml` and restart the gateway:
+
+```yaml
+auth:
+  oidc:
+    enabled: true
+    issuer: "https://example.okta.com/oauth2/default"
+    client_id: "0oa1b2c3d4"
+    client_secret: "…"                  # keep server.yaml readable by the service user only
+    redirect_url: "https://orion.example.com/api/v1/public/auth/oidc/callback"
+    display_name: "Okta"                # button label; default "SSO"
+    username_claim: "preferred_username" # default; "email" also requires email_verified
+    # scopes: [profile, email]          # default; openid is always requested
+    # require_amr: [mfa, hwk, otp]      # refuse logins without a second factor at the provider
+```
+
+| Provider | `issuer` |
+|----------|----------|
+| Okta | `https://<org>.okta.com/oauth2/default` |
+| Microsoft Entra ID | `https://login.microsoftonline.com/<tenant-id>/v2.0` |
+| Keycloak | `https://<host>/realms/<realm>` |
+| Google | `https://accounts.google.com` |
+
+- `issuer` and `redirect_url` must be `https` (plain `http` is accepted only
+  for `localhost`). `redirect_url` must end in
+  `/api/v1/public/auth/oidc/callback`. With a bad setting, the gateway logs why
+  and starts without single sign-on.
+- The provider is contacted on the first sign-in, not at startup, so a
+  provider outage does not stop the gateway.
+- Single sign-on does not ask for the local authenticator code. Enforce a
+  second factor at the provider, and set `require_amr` if the provider reports
+  it in the `amr` claim.
+- With single sign-on on, a user without a local password is not asked to set
+  one.
+- Each sign-in is audited as `auth.login.oidc`, with the provider's issuer and
+  subject. A verified identity with no matching user, a missing claim or a
+  missing second factor is audited as `auth.login.oidc.denied`.
+- A sign-in has to finish on the gateway it started on (its state is kept in
+  memory for ten minutes).
+
 ### Start the service
 
 ```bash

@@ -37,7 +37,7 @@ func (p *EmailPlugin) Version() string { return p.version }
 
 func (p *EmailPlugin) ConfigSchema() []plugin.ConfigField {
 	return []plugin.ConfigField{
-		{Key: "smtp_host", Label: "SMTP host", Type: "string", Required: true, Placeholder: "smtp.example.com"},
+		{Key: "smtp_host", Label: "SMTP host", Type: "string", Required: true, Destination: true, Placeholder: "smtp.example.com"},
 		{Key: "smtp_port", Label: "SMTP port", Type: "int", Placeholder: "587"},
 		{Key: "username", Label: "Username", Type: "string"},
 		{Key: "password", Label: "Password", Type: "string", Secret: true},

@@ -180,6 +180,9 @@ type AccessRequest struct {
 	RiskSignals *RiskSignals `json:"risk_signals,omitempty"`
 	// RiskDecision is how the risk policy routed the request.
 	RiskDecision *RiskDecision `json:"risk_decision,omitempty"`
+	// TicketRef names the change ticket the request is made under: given by
+	// the requester, or recorded by a ticketing plugin that opened one.
+	TicketRef string `json:"ticket_ref,omitempty"`
 }
 
 // Permission represents a ReBAC permission

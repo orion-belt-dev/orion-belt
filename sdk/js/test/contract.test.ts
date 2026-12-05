@@ -31,6 +31,7 @@ type Endpoint = {
 
 const ENDPOINTS: Endpoint[] = [
   { name: "getGatewayInfo", call: (c) => c.getGatewayInfo(), method: "GET", route: "/api/v1/gateway-info", public: true },
+  { name: "getOidcInfo", call: (c) => c.getOidcInfo(), method: "GET", route: "/api/v1/public/auth/oidc", public: true },
   { name: "getVersion", call: (c) => c.getVersion(), method: "GET", route: "/api/v1/version", public: true },
   { name: "getOpenApiSpec", call: (c) => c.getOpenApiSpec(), method: "GET", route: "/api/v1/openapi.yaml", public: true, response: "openapi: 3.0.3" },
   { name: "getOpenApiIndex", call: (c) => c.getOpenApiIndex(), method: "GET", route: "/api/v1/openapi.json", public: true },
@@ -102,6 +103,15 @@ const ENDPOINTS: Endpoint[] = [
   { name: "rejectAccessRequest", call: (c) => c.rejectAccessRequest("r1", "u9"), method: "POST", route: "/api/v1/admin/access-requests/:id/reject", bodyHas: "\"reviewer_id\":\"u9\"" },
   { name: "getRiskPolicy", call: (c) => c.getRiskPolicy(), method: "GET", route: "/api/v1/admin/risk-policy" },
   { name: "putRiskPolicy", call: (c) => c.putRiskPolicy({ auto_approve: { enabled: true } }), method: "PUT", route: "/api/v1/admin/risk-policy", bodyHas: "\"auto_approve\"" },
+  { name: "getTicketPolicy", call: (c) => c.getTicketPolicy(), method: "GET", route: "/api/v1/ticket-policy" },
+  { name: "putTicketPolicy", call: (c) => c.putTicketPolicy({ required: true, pattern: "CHG-[0-9]+" }), method: "PUT", route: "/api/v1/admin/ticket-policy", bodyHas: "\"required\":true" },
+  { name: "listCapabilityDefinitions", call: (c) => c.listCapabilityDefinitions(true), method: "GET", route: "/api/v1/capability-definitions", response: "[]" },
+  { name: "getCapabilityDefinition", call: (c) => c.getCapabilityDefinition("c1"), method: "GET", route: "/api/v1/capability-definitions/:id" },
+  { name: "listCapabilityVersions", call: (c) => c.listCapabilityVersions("c1"), method: "GET", route: "/api/v1/capability-definitions/:id/versions", response: "null" },
+  { name: "getCapabilityVersion", call: (c) => c.getCapabilityVersion("c1", 2), method: "GET", route: "/api/v1/capability-definitions/:id/versions/:version" },
+  { name: "createCapabilityDefinition", call: (c) => c.createCapabilityDefinition({ name: "Read logs", targets: [] }), method: "POST", route: "/api/v1/admin/capability-definitions", bodyHas: "\"name\":\"Read logs\"" },
+  { name: "updateCapabilityDefinition", call: (c) => c.updateCapabilityDefinition("c1", { name: "Read logs", targets: [], version: 3 }), method: "PUT", route: "/api/v1/admin/capability-definitions/:id", bodyHas: "\"version\":3" },
+  { name: "archiveCapabilityDefinition", call: (c) => c.archiveCapabilityDefinition("c1"), method: "DELETE", route: "/api/v1/admin/capability-definitions/:id" },
   { name: "listSessions", call: (c) => c.listSessions("active"), method: "GET", route: "/api/v1/sessions", response: "[]" },
   { name: "listActiveSessions", call: (c) => c.listActiveSessions(), method: "GET", route: "/api/v1/sessions/active", response: "[]" },
   { name: "getSession", call: (c) => c.getSession("s1"), method: "GET", route: "/api/v1/sessions/:id" },
@@ -151,8 +161,16 @@ function manifest(): Set<string> {
   return new Set(routes.map((r) => `${r.method} ${r.path}`));
 }
 
+// Browser redirects that set and check a cookie; the SDK exposes the URL to
+// open (oidcLoginUrl) instead of a method that calls them.
+const BROWSER_ONLY = ['GET /api/v1/public/auth/oidc/login', 'GET /api/v1/public/auth/oidc/callback'];
+
 describe('route coverage', () => {
-  const covered = new Set(ENDPOINTS.map((e) => `${e.method} ${e.route}`));
+  const covered = new Set([...ENDPOINTS.map((e) => `${e.method} ${e.route}`), ...BROWSER_ONLY]);
+
+  it('gives the single sign-on URL to open', () => {
+    assert.equal(new OrionBeltClient({ baseUrl: 'https://gw.example.com' }).oidcLoginUrl(), 'https://gw.example.com/api/v1/public/auth/oidc/login');
+  });
 
   it('every route is covered', () => {
     const missing = [...manifest()].filter((r) => !covered.has(r)).toSorted();

@@ -405,6 +405,98 @@ func (c *Client) PutRiskPolicy(ctx context.Context, policy RiskPolicy) (*RiskPol
 	return &out, nil
 }
 
+// GetTicketPolicy returns the rules for ticket references on access
+// requests. Any signed-in user may read it.
+func (c *Client) GetTicketPolicy(ctx context.Context) (*TicketPolicy, error) {
+	var out TicketPolicy
+	if err := c.Do(ctx, http.MethodGet, "/ticket-policy", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PutTicketPolicy replaces the ticket policy. Admin-only.
+func (c *Client) PutTicketPolicy(ctx context.Context, policy TicketPolicy) (*TicketPolicy, error) {
+	var out TicketPolicy
+	if err := c.Do(ctx, http.MethodPut, "/admin/ticket-policy", policy, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListCapabilityDefinitions returns capability definitions by name; archived
+// ones only when includeArchived is set.
+func (c *Client) ListCapabilityDefinitions(ctx context.Context, includeArchived bool) ([]CapabilityDefinition, error) {
+	path := "/capability-definitions"
+	if includeArchived {
+		path += "?archived=true"
+	}
+	var out []CapabilityDefinition
+	if err := c.Do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetCapabilityDefinition returns a capability definition in its current
+// version.
+func (c *Client) GetCapabilityDefinition(ctx context.Context, id string) (*CapabilityDefinition, error) {
+	var out CapabilityDefinition
+	if err := c.Do(ctx, http.MethodGet, "/capability-definitions/"+url.PathEscape(id), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListCapabilityVersions returns every version of a definition, newest first.
+func (c *Client) ListCapabilityVersions(ctx context.Context, id string) ([]CapabilityVersion, error) {
+	var out []CapabilityVersion
+	if err := c.Do(ctx, http.MethodGet, "/capability-definitions/"+url.PathEscape(id)+"/versions", nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetCapabilityVersion returns one version of a definition, archived or not.
+func (c *Client) GetCapabilityVersion(ctx context.Context, id string, version int) (*CapabilityVersion, error) {
+	var out CapabilityVersion
+	path := "/capability-definitions/" + url.PathEscape(id) + "/versions/" + strconv.Itoa(version)
+	if err := c.Do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CreateCapabilityDefinition stores a new definition as version 1. Admins and
+// operators.
+func (c *Client) CreateCapabilityDefinition(ctx context.Context, in CapabilityDefinitionInput) (*CapabilityDefinition, error) {
+	var out CapabilityDefinition
+	if err := c.Do(ctx, http.MethodPost, "/admin/capability-definitions", in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UpdateCapabilityDefinition replaces a definition, adding a version.
+// in.Version must be the current version, or the server answers 409.
+func (c *Client) UpdateCapabilityDefinition(ctx context.Context, id string, in CapabilityDefinitionInput) (*CapabilityDefinition, error) {
+	var out CapabilityDefinition
+	if err := c.Do(ctx, http.MethodPut, "/admin/capability-definitions/"+url.PathEscape(id), in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ArchiveCapabilityDefinition hides a definition from new use; its versions
+// stay readable.
+func (c *Client) ArchiveCapabilityDefinition(ctx context.Context, id string) (*CapabilityDefinition, error) {
+	var out CapabilityDefinition
+	if err := c.Do(ctx, http.MethodDelete, "/admin/capability-definitions/"+url.PathEscape(id), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListNotificationTemplates returns the copy for every templatable event,
 // each with its built-in default and supported placeholders. Admin-only.
 func (c *Client) ListNotificationTemplates(ctx context.Context) ([]NotificationTemplateEntry, error) {
@@ -448,6 +540,23 @@ func (c *Client) GetGatewayInfo(ctx context.Context) (*GatewayInfo, error) {
 		return nil, err
 	}
 	return &out, nil
+}
+
+// GetOIDCInfo reports whether the web console offers single sign-on and
+// how to start it. It needs no authentication.
+func (c *Client) GetOIDCInfo(ctx context.Context) (*OIDCInfo, error) {
+	var out OIDCInfo
+	if err := c.DoPublic(ctx, http.MethodGet, "/api/v1/public/auth/oidc", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// OIDCLoginURL is where a browser starts single sign-on. The login and its
+// callback are browser redirects that set and check a cookie, so the SDK
+// gives the URL to open rather than calling them.
+func (c *Client) OIDCLoginURL() string {
+	return c.fullURL("/api/v1/public/auth/oidc/login")
 }
 
 // GetSetupStatus returns first-run setup checklist status.

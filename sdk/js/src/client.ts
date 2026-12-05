@@ -16,6 +16,9 @@ import type {
   BulkGrantRequest,
   BulkResult,
   CapabilityCatalog,
+  CapabilityDefinition,
+  CapabilityDefinitionInput,
+  CapabilityVersion,
   CreateAccessRequestRequest,
   CreateAPIKeyRequest,
   CreateAPIKeyResponse,
@@ -39,6 +42,7 @@ import type {
   NotificationPrefsResult,
   NotificationTemplate,
   NotificationTemplateEntry,
+  OIDCInfo,
   PasswordLoginResult,
   Permission,
   PluginConfigResult,
@@ -52,6 +56,7 @@ import type {
   SetupStatus,
   SSHCertificate,
   SSHKey,
+  TicketPolicy,
   TrustedCA,
   UpdateMachineRequest,
   UpdatePermissionRequest,
@@ -313,6 +318,19 @@ export class OrionBeltClient {
   /** Addresses the gateway advertises to clients and agents. Needs no credentials. */
   getGatewayInfo(): Promise<GatewayInfo> {
     return this.request('GET', '/gateway-info', undefined, { auth: false });
+  }
+
+  /** Whether the web console offers single sign-on, and how to start it. Needs no credentials. */
+  getOidcInfo(): Promise<OIDCInfo> {
+    return this.request('GET', '/public/auth/oidc', undefined, { auth: false });
+  }
+
+  /**
+   * Where a browser starts single sign-on. The login and its callback are browser
+   * redirects that set and check a cookie, so the SDK gives the URL to open.
+   */
+  oidcLoginUrl(): string {
+    return this.url('/public/auth/oidc/login');
   }
 
   /** The server's build version. Needs no credentials. */
@@ -689,6 +707,52 @@ export class OrionBeltClient {
   /** Replaces the risk policy outright; send the whole document. */
   putRiskPolicy(policy: RiskPolicy): Promise<RiskPolicy> {
     return this.request('PUT', '/admin/risk-policy', policy);
+  }
+
+  /** Whether access requests must name a change ticket, and in what format. */
+  getTicketPolicy(): Promise<TicketPolicy> {
+    return this.request('GET', '/ticket-policy');
+  }
+
+  /** Replaces the ticket policy outright (admin only). */
+  putTicketPolicy(policy: TicketPolicy): Promise<TicketPolicy> {
+    return this.request('PUT', '/admin/ticket-policy', policy);
+  }
+
+  /** Capability definitions by name; archived ones only with `includeArchived`. */
+  async listCapabilityDefinitions(includeArchived = false): Promise<CapabilityDefinition[]> {
+    const path = `/capability-definitions${query({ archived: includeArchived })}`;
+    return (await this.request<CapabilityDefinition[] | null>('GET', path)) ?? [];
+  }
+
+  /** A capability definition in its current version. */
+  getCapabilityDefinition(id: string): Promise<CapabilityDefinition> {
+    return this.request('GET', `/capability-definitions/${seg(id)}`);
+  }
+
+  /** Every version of a definition, newest first. */
+  async listCapabilityVersions(id: string): Promise<CapabilityVersion[]> {
+    return (await this.request<CapabilityVersion[] | null>('GET', `/capability-definitions/${seg(id)}/versions`)) ?? [];
+  }
+
+  /** One version of a definition, archived or not. */
+  getCapabilityVersion(id: string, version: number): Promise<CapabilityVersion> {
+    return this.request('GET', `/capability-definitions/${seg(id)}/versions/${Math.trunc(version)}`);
+  }
+
+  /** Stores a new definition as version 1 (admins and operators). */
+  createCapabilityDefinition(definition: CapabilityDefinitionInput): Promise<CapabilityDefinition> {
+    return this.request('POST', '/admin/capability-definitions', definition);
+  }
+
+  /** Replaces a definition, adding a version; `definition.version` must be the current one. */
+  updateCapabilityDefinition(id: string, definition: CapabilityDefinitionInput): Promise<CapabilityDefinition> {
+    return this.request('PUT', `/admin/capability-definitions/${seg(id)}`, definition);
+  }
+
+  /** Hides a definition from new use; its versions stay readable. */
+  archiveCapabilityDefinition(id: string): Promise<CapabilityDefinition> {
+    return this.request('DELETE', `/admin/capability-definitions/${seg(id)}`);
   }
 
   // Sessions, audit, reporting

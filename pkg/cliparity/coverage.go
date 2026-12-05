@@ -56,6 +56,9 @@ var Coverage = map[string]Cover{
 	"POST /api/v1/public/register/agent":                {Exempt: "agent self-registration; operators use the server CLI (orion-belt agent register)"},
 	"POST /api/v1/public/register/client":               {Exempt: "console self-service signup; operators use oadmin users create"},
 	"POST /api/v1/public/auth/browser-bootstrap/redeem": {Exempt: "redeemed by the browser after osh login opens it"},
+	"GET /api/v1/public/auth/oidc":                      {Exempt: "tells the console's login page whether to show the single sign-on button"},
+	"GET /api/v1/public/auth/oidc/login":                {Exempt: "browser redirect to the identity provider; CLIs sign in with SSH keys"},
+	"GET /api/v1/public/auth/oidc/callback":             {Exempt: "browser redirect back from the identity provider"},
 	"POST /api/v1/logout":                               {Exempt: "invalidates a browser session token; CLI credentials are API keys, revoked with osh api-keys revoke"},
 
 	// --- Current user ------------------------------------------------------
@@ -140,6 +143,15 @@ var Coverage = map[string]Cover{
 	"GET /api/v1/dashboard/usage":      {Command: "oadmin usage"},
 	"GET /api/v1/setup/status":         {Command: "oadmin setup status"},
 
+	// --- Capability definitions --------------------------------------------
+	"GET /api/v1/capability-definitions":                       {Command: "oadmin capabilities list"},
+	"GET /api/v1/capability-definitions/:id":                   {Command: "oadmin capabilities show"},
+	"GET /api/v1/capability-definitions/:id/versions":          {Command: "oadmin capabilities history"},
+	"GET /api/v1/capability-definitions/:id/versions/:version": {Command: "oadmin capabilities show"},
+	"POST /api/v1/admin/capability-definitions":                {Command: "oadmin capabilities create"},
+	"PUT /api/v1/admin/capability-definitions/:id":             {Command: "oadmin capabilities update"},
+	"DELETE /api/v1/admin/capability-definitions/:id":          {Command: "oadmin capabilities archive"},
+
 	// --- Notifications -----------------------------------------------------
 	"GET /api/v1/notifications":                           {Command: "osh notifications list"},
 	"GET /api/v1/notifications/unread-count":              {Command: "osh notifications list", Note: "the unread count is printed in the list summary"},
@@ -149,6 +161,8 @@ var Coverage = map[string]Cover{
 	"PUT /api/v1/notifications/prefs":                     {Command: "osh notifications prefs --set"},
 	"GET /api/v1/admin/risk-policy":                       {Command: "oadmin risk-policy show"},
 	"PUT /api/v1/admin/risk-policy":                       {Command: "oadmin risk-policy set"},
+	"GET /api/v1/ticket-policy":                           {Command: "oadmin ticket-policy show"},
+	"PUT /api/v1/admin/ticket-policy":                     {Command: "oadmin ticket-policy set"},
 	"GET /api/v1/admin/notifications/policy":              {Command: "oadmin notifications policy"},
 	"PUT /api/v1/admin/notifications/policy":              {Command: "oadmin notifications set-policy"},
 	"GET /api/v1/admin/notifications/templates":           {Command: "oadmin notifications templates"},

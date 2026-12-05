@@ -49,6 +49,18 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/admin/capability-definitions"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/capability-definitions/:id"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/capability-definitions/:id"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/admin/machines"
   },
   {
@@ -148,6 +160,10 @@
     "path": "/api/v1/admin/ssh-certificates/:serial/revoke"
   },
   {
+    "method": "PUT",
+    "path": "/api/v1/admin/ticket-policy"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/admin/users"
   },
@@ -202,6 +218,22 @@
   {
     "method": "GET",
     "path": "/api/v1/capabilities"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capability-definitions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capability-definitions/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capability-definitions/:id/versions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capability-definitions/:id/versions/:version"
   },
   {
     "method": "GET",
@@ -308,6 +340,18 @@
     "path": "/api/v1/public/auth/challenge"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/public/auth/oidc"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/auth/oidc/callback"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/auth/oidc/login"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/public/login"
   },
@@ -394,6 +438,10 @@
   {
     "method": "GET",
     "path": "/api/v1/terminal/ws"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/ticket-policy"
   },
   {
     "method": "GET",

@@ -43,6 +43,7 @@ type APIServer struct {
 	recordingCrypt  *recording.Crypto
 	recorder        *recording.Recorder
 	webAuthn        *webauthn.WebAuthn
+	oidc            *oidcLogin
 	// webAuthnConfigErr is set when auth.webauthn.enabled was true but
 	// library init failed (bad rp_id / origins). Surfaced as an in-app
 	// notification so admins see it when they open the console.
@@ -92,6 +93,8 @@ type Options struct {
 	CA                 *ca.Authority
 	// Server is the gateway's server.* config block (advertise URLs for UI/agents).
 	Server common.ServerConfig
+	// OIDC is auth.oidc: single sign-on to the web console.
+	OIDC common.OIDCConfig
 }
 
 // NewAPIServer creates a new API server
@@ -135,6 +138,12 @@ func NewAPIServer(store database.Store, authService *auth.AuthService, logger *c
 		bootstrap:       newBootstrapStore(),
 		passwordTickets: newPasswordTicketStore(),
 		serverCfg:       opt.Server,
+	}
+
+	if login, err := newOIDCLogin(opt.OIDC); err != nil {
+		logger.Error("Single sign-on disabled: %v", err)
+	} else {
+		api.oidc = login
 	}
 
 	// Gin trusts X-Forwarded-For from every peer by default, which makes
@@ -221,6 +230,9 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		public.POST("/login", s.login)
 		public.POST("/login/key", s.loginWithKey)
 		public.POST("/login/token", s.loginJWT)
+		public.GET("/auth/oidc", s.getOIDCInfo)
+		public.GET("/auth/oidc/login", s.startOIDCLogin)
+		public.GET("/auth/oidc/callback", s.oidcCallback)
 	}
 
 	// Protected endpoints
@@ -260,6 +272,11 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		protected.GET("/access-requests", s.listAccessRequests)
 		protected.POST("/access-requests", s.createAccessRequest)
 		protected.GET("/access-requests/:id", s.getAccessRequest)
+		protected.GET("/ticket-policy", s.getTicketPolicy)
+		protected.GET("/capability-definitions", s.listCapabilityDefinitions)
+		protected.GET("/capability-definitions/:id", s.getCapabilityDefinition)
+		protected.GET("/capability-definitions/:id/versions", s.listCapabilityVersions)
+		protected.GET("/capability-definitions/:id/versions/:version", s.getCapabilityVersion)
 
 		// Session management
 		protected.GET("/sessions", s.listSessions)
@@ -316,6 +333,10 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		// Notification policy (bounds for per-user preferences)
 		admin.GET("/risk-policy", s.getRiskPolicy)
 		admin.PUT("/risk-policy", s.putRiskPolicy)
+		admin.PUT("/ticket-policy", s.putTicketPolicy)
+		admin.POST("/capability-definitions", s.createCapabilityDefinition)
+		admin.PUT("/capability-definitions/:id", s.updateCapabilityDefinition)
+		admin.DELETE("/capability-definitions/:id", s.archiveCapabilityDefinition)
 		admin.GET("/notifications/policy", s.getNotificationPolicy)
 		admin.PUT("/notifications/policy", s.putNotificationPolicy)
 
@@ -679,6 +700,8 @@ type CreateAccessRequestRequest struct {
 	AccessType  string   `json:"access_type"` // ssh, scp, both (default both), rdp, vnc
 	// Duration in seconds. Omitted -> DefaultAccessRequestTTLSeconds (30m). 0 -> unlimited.
 	Duration *int `json:"duration"`
+	// TicketRef names the change ticket; the ticket policy may require it.
+	TicketRef string `json:"ticket_ref"`
 }
 
 // createAccessRequest handles access request creation
@@ -702,6 +725,12 @@ func (s *APIServer) createAccessRequest(c *gin.Context) {
 		duration = *req.Duration
 	}
 
+	ticketRef := common.NormalizeTicketRef(req.TicketRef)
+	if err := s.checkTicketRef(c.Request.Context(), ticketRef); err != nil {
+		s.fail(c, err)
+		return
+	}
+
 	// Get user ID from context (set by auth middleware)
 	userID, _ := c.Get("user_id")
 
@@ -716,6 +745,7 @@ func (s *APIServer) createAccessRequest(c *gin.Context) {
 	if req.AccessType != "" {
 		accessReq.AccessType = req.AccessType
 	}
+	accessReq.TicketRef = ticketRef
 	accessReq.RiskSignals = s.collectRiskSignals(c, userID.(string), req.MachineID)
 	accessReq.RiskDecision = s.evaluateRisk(c, accessReq)
 
@@ -731,11 +761,7 @@ func (s *APIServer) createAccessRequest(c *gin.Context) {
 		_ = s.pluginManager.TriggerHook(ctx, plugin.HookAccessRequest, &plugin.HookContext{
 			UserID:    userID.(string),
 			MachineID: req.MachineID,
-			Data: map[string]interface{}{
-				"reason":     req.Reason,
-				"duration":   duration,
-				"request_id": accessReq.ID,
-			},
+			Data:      s.accessHookData(ctx, accessReq, nil),
 		})
 	}
 
@@ -746,6 +772,7 @@ func (s *APIServer) createAccessRequest(c *gin.Context) {
 		"duration":     duration,
 		"access_type":  accessReq.AccessType,
 		"remote_users": accessReq.RemoteUsers,
+		"ticket_ref":   accessReq.TicketRef,
 	})
 
 	c.JSON(http.StatusCreated, s.applyRiskPolicy(c, accessReq))
@@ -853,15 +880,17 @@ func (s *APIServer) approveAccessRequest(c *gin.Context) {
 	s.notifyAccessRequestApproved(ctx, accessReq)
 
 	if s.pluginManager != nil {
+		extra := map[string]interface{}{
+			"reviewer_id": reviewerID,
+			"status":      "approved",
+		}
+		if reviewer, err := s.store.GetUser(ctx, reviewerID); err == nil && reviewer != nil {
+			extra["reviewer_username"] = reviewer.Username
+		}
 		_ = s.pluginManager.TriggerHook(ctx, plugin.HookAccessGranted, &plugin.HookContext{
 			UserID:    accessReq.UserID,
 			MachineID: accessReq.MachineID,
-			Data: map[string]interface{}{
-				"request_id":  requestID,
-				"reviewer_id": reviewerID,
-				"status":      "approved",
-				"duration":    accessReq.Duration,
-			},
+			Data:      s.accessHookData(ctx, accessReq, extra),
 		})
 	}
 

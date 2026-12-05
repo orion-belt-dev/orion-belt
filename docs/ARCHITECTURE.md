@@ -66,7 +66,7 @@ PTY **output** is recorded as a timed cast (asciinema-compatible v2, `.cast` und
 Users request temporary access; admins/operators approve via API, `oadmin`, or `/ui`. Grants are time-limited.
 
 ### 6. Web Console
-Embedded SPA at `/ui` (roles: admin, operator, auditor, user) with approvals, live terminal (WebSocket, recorded as `source=web`), file browser, timed session playback, **Add agent** install scripts, audit trail, user/machine management, permission editor (bulk grant/revoke, effective access), capability catalog, compliance report export, and build version display. See [SRS-UI.md](SRS-UI.md).
+Embedded SPA at `/ui` (roles: admin, operator, auditor, user) with approvals, live terminal (WebSocket, recorded as `source=web`), file browser, timed session playback, **Add agent** install scripts, audit trail, user/machine management, permission editor (bulk grant/revoke, effective access), capability catalog, capability definitions, compliance report export, and build version display. See [SRS-UI.md](SRS-UI.md).
 
 ### 7. Kubernetes
 An agent inside the cluster dials out like a host agent and announces Kubernetes support. An approved `k8s` grant becomes a RoleBinding or ClusterRoleBinding for `orion:<username>`; the gateway reconciles bindings against active grants (on change, on agent connect, every 30s) and the agent deletes expired bindings on its own. `osh kube` sends kubectl traffic to the gateway (`orion-kube@orion-belt.dev` channel), which relays it to the agent over `orion-k8s`; the agent forwards it to the API server with impersonation. See [KUBERNETES.md](KUBERNETES.md).
@@ -140,4 +140,4 @@ OpenSSH: ssh alice+web-01@gateway
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Current |
 | [E2E_TEST_PLAN.md](E2E_TEST_PLAN.md) | QEMU lab QA |
 
-**Still open:** OIDC / SAML / LDAP, secrets vault, database gateway, HA, OPA. See [ROADMAP.md](ROADMAP.md#open-work--2026-10-25).
+**Still open:** SAML / LDAP and IdP group mapping (OIDC console sign-in is in [SETUP.md](SETUP.md#single-sign-on-oidc)), secrets vault, database gateway, HA, OPA. See [ROADMAP.md](ROADMAP.md#open-work--2026-10-25).

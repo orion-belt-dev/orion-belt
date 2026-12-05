@@ -51,6 +51,43 @@ export type AccessRequest = {
   expires_at?: string | null;
   risk_signals?: RiskSignals;
   risk_decision?: RiskDecision;
+  ticket_ref?: string;
+};
+
+// An admin-defined, named capability; every edit adds a version.
+export type CapabilityTarget = {
+  machine_id?: string;
+  machine_tags?: Record<string, string>;
+  access_type: string;
+  remote_users?: string[];
+  commands?: string[];
+};
+
+export type CapabilityDefinition = {
+  id: string;
+  name: string;
+  description?: string;
+  targets: CapabilityTarget[];
+  relationships?: string[];
+  version: number;
+  archived_at?: string;
+  created_at: string;
+  created_by?: string;
+  updated_at: string;
+  updated_by?: string;
+};
+
+export type CapabilityVersion = Omit<CapabilityDefinition, "id" | "archived_at" | "updated_at" | "updated_by"> & {
+  definition_id: string;
+};
+
+// Whether access requests must name a change ticket, and how to link one.
+export type TicketPolicy = {
+  required?: boolean;
+  pattern?: string;
+  url_template?: string;
+  updated_at?: string;
+  updated_by?: string;
 };
 
 // How the risk policy routed a request, and why.
@@ -181,6 +218,7 @@ export type PluginConfigField = {
   label: string;
   type: "string" | "bool" | "int" | "object";
   secret?: boolean;
+  destination?: boolean; // decides where secrets are sent; a new host needs them entered again
   required?: boolean;
   placeholder?: string;
   help?: string;

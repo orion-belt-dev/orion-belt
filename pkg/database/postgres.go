@@ -172,6 +172,15 @@ func (s *PostgresStore) Migrate(ctx context.Context) error {
 		// request, for risk-based approval (NULL for older requests).
 		`ALTER TABLE access_requests ADD COLUMN IF NOT EXISTS risk_signals JSONB`,
 		`ALTER TABLE access_requests ADD COLUMN IF NOT EXISTS risk_decision JSONB`,
+		// Change ticket the request is traced to ('' when none).
+		`ALTER TABLE access_requests ADD COLUMN IF NOT EXISTS ticket_ref VARCHAR(128) NOT NULL DEFAULT ''`,
+		// Singleton admin policy for ticket references on access requests.
+		`CREATE TABLE IF NOT EXISTS ticket_policy (
+			id SMALLINT PRIMARY KEY CHECK (id = 1),
+			policy JSONB NOT NULL,
+			updated_at TIMESTAMPTZ NOT NULL,
+			updated_by VARCHAR(36) REFERENCES users(id) ON DELETE SET NULL
+		)`,
 		// Singleton admin policy for routing access requests by risk.
 		`CREATE TABLE IF NOT EXISTS risk_policy (
 			id SMALLINT PRIMARY KEY CHECK (id = 1),
@@ -297,6 +306,7 @@ func (s *PostgresStore) Migrate(ctx context.Context) error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_permission_history_granted_at ON permission_history(granted_at)`,
 	}
+	migrations = append(migrations, capabilityMigrations...)
 
 	for _, migration := range migrations {
 		if _, err := s.db.ExecContext(ctx, migration); err != nil {
@@ -1074,8 +1084,8 @@ func (s *PostgresStore) CreateAccessRequest(ctx context.Context, request *common
 	if request.AccessType == "" {
 		request.AccessType = "both"
 	}
-	query := `INSERT INTO access_requests (id, user_id, machine_id, remote_users, access_type, reason, duration, status, requested_at, reviewed_at, reviewed_by, expires_at, risk_signals, risk_decision)
-			  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`
+	query := `INSERT INTO access_requests (id, user_id, machine_id, remote_users, access_type, reason, duration, status, requested_at, reviewed_at, reviewed_by, expires_at, risk_signals, risk_decision, ticket_ref)
+			  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`
 
 	remoteUsers := remoteUsersArray(request.RemoteUsers)
 	signals, err := jsonOrNull(request.RiskSignals)
@@ -1091,7 +1101,7 @@ func (s *PostgresStore) CreateAccessRequest(ctx context.Context, request *common
 		request.ID, request.UserID, request.MachineID,
 		remoteUsers, request.AccessType,
 		request.Reason, request.Duration, request.Status, request.RequestedAt,
-		request.ReviewedAt, request.ReviewedBy, request.ExpiresAt, signals, decision)
+		request.ReviewedAt, request.ReviewedBy, request.ExpiresAt, signals, decision, request.TicketRef)
 
 	if err != nil {
 		return fmt.Errorf("failed to create access request: %w", err)
@@ -1109,7 +1119,7 @@ func jsonOrNull[T any](v *T) ([]byte, error) {
 
 // accessRequestColumns is the column list scanAccessRequest reads.
 const accessRequestColumns = `id, user_id, machine_id, remote_users, access_type, reason, duration, status,
-	requested_at, reviewed_at, reviewed_by, expires_at, risk_signals, risk_decision`
+	requested_at, reviewed_at, reviewed_by, expires_at, risk_signals, risk_decision, ticket_ref`
 
 // rowScanner is satisfied by *sql.Row and *sql.Rows.
 type rowScanner interface {
@@ -1123,7 +1133,7 @@ func scanAccessRequest(row rowScanner) (*common.AccessRequest, error) {
 	var signals, decision []byte
 	if err := row.Scan(&request.ID, &request.UserID, &request.MachineID, &remoteUsers, &request.AccessType, &request.Reason,
 		&request.Duration, &request.Status, &request.RequestedAt,
-		&request.ReviewedAt, &request.ReviewedBy, &request.ExpiresAt, &signals, &decision); err != nil {
+		&request.ReviewedAt, &request.ReviewedBy, &request.ExpiresAt, &signals, &decision, &request.TicketRef); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
@@ -1177,6 +1187,19 @@ func (s *PostgresStore) UpdateAccessRequest(ctx context.Context, request *common
 		return ErrNotFound
 	}
 	return nil
+}
+
+// SetAccessRequestTicket records ticketRef on a request that names no ticket
+// yet, and reports whether it did. A reference already on the request (one
+// the requester gave, or an earlier link) is never overwritten.
+func (s *PostgresStore) SetAccessRequestTicket(ctx context.Context, id, ticketRef string) (bool, error) {
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE access_requests SET ticket_ref = $1 WHERE id = $2 AND ticket_ref = ''`, ticketRef, id)
+	if err != nil {
+		return false, fmt.Errorf("failed to set access request ticket: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	return rows > 0, nil
 }
 
 // ListPendingAccessRequests lists all pending access requests
@@ -1903,6 +1926,46 @@ func (s *PostgresStore) UpsertRiskPolicy(ctx context.Context, policy *common.Ris
 		raw, time.Now(), nullableString(updatedBy))
 	if err != nil {
 		return fmt.Errorf("failed to save risk policy: %w", err)
+	}
+	return nil
+}
+
+// GetTicketPolicy returns the ticket policy, or nil when none has been set.
+func (s *PostgresStore) GetTicketPolicy(ctx context.Context) (*common.TicketPolicy, error) {
+	var raw []byte
+	var updatedBy sql.NullString
+	p := &common.TicketPolicy{}
+	err := s.db.QueryRowContext(ctx, `SELECT policy, updated_at, updated_by FROM ticket_policy WHERE id=1`).
+		Scan(&raw, &p.UpdatedAt, &updatedBy)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get ticket policy: %w", err)
+	}
+	if err := json.Unmarshal(raw, p); err != nil {
+		return nil, fmt.Errorf("failed to decode ticket policy: %w", err)
+	}
+	p.UpdatedAt = common.FromDBTimestamp(p.UpdatedAt)
+	p.UpdatedBy = updatedBy.String
+	return p, nil
+}
+
+// UpsertTicketPolicy replaces the singleton ticket policy, attributed to
+// updatedBy.
+func (s *PostgresStore) UpsertTicketPolicy(ctx context.Context, policy *common.TicketPolicy, updatedBy string) error {
+	// A bool and two strings: json.Marshal cannot fail on them.
+	raw, _ := json.Marshal(struct {
+		Required    bool   `json:"required"`
+		Pattern     string `json:"pattern,omitempty"`
+		URLTemplate string `json:"url_template,omitempty"`
+	}{policy.Required, policy.Pattern, policy.URLTemplate})
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO ticket_policy (id, policy, updated_at, updated_by) VALUES (1, $1, $2, $3)
+		ON CONFLICT (id) DO UPDATE SET policy=EXCLUDED.policy, updated_at=EXCLUDED.updated_at, updated_by=EXCLUDED.updated_by`,
+		raw, time.Now(), nullableString(updatedBy))
+	if err != nil {
+		return fmt.Errorf("failed to save ticket policy: %w", err)
 	}
 	return nil
 }

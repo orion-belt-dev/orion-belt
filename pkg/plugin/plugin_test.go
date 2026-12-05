@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -215,5 +216,58 @@ func TestReconcileConfigNested(t *testing.T) {
 	}
 	if sub["enabled"] != false {
 		t.Errorf("expected nested non-secret change to pass through, got %v", sub["enabled"])
+	}
+}
+
+func TestDestinationLeafNames(t *testing.T) {
+	got := destinationLeafNames([]ConfigField{
+		{Key: "url", Destination: true},
+		{Key: "token", Secret: true},
+		{Key: "teams", Type: "object", Fields: []ConfigField{{Key: "webhook_url", Destination: true}}},
+	})
+	if len(got) != 2 || !got["url"] || !got["webhook_url"] {
+		t.Errorf("destinationLeafNames = %v", got)
+	}
+}
+
+func TestSecretsToReenter(t *testing.T) {
+	const token, hook = "tok-abcdef-123456", "https://hooks.example.com/abcdef123"
+	secrets := map[string]bool{"token": true, "url": true}
+	dest := map[string]bool{"url": true, "smtp_host": true}
+	old := map[string]interface{}{
+		"url": "https://siem.example.com:8088/services/collector", "token": token,
+		"smtp_host": "smtp.example.com", "teams": map[string]interface{}{"token": token, "smtp_host": "smtp.example.com"},
+	}
+	masked := MaskSecretValue(token)
+	cases := map[string]struct {
+		cfg  map[string]interface{}
+		want string
+	}{
+		"nothing changed":       {map[string]interface{}{"url": old["url"], "token": masked}, "[]"},
+		"url left masked":       {map[string]interface{}{"url": MaskSecretValue(old["url"].(string)), "token": masked}, "[]"},
+		"path changed":          {map[string]interface{}{"url": "https://siem.example.com:8088/other", "token": masked}, "[]"},
+		"host case only":        {map[string]interface{}{"url": "https://SIEM.example.com:8088/services/collector", "token": masked}, "[]"},
+		"host changed":          {map[string]interface{}{"url": "https://evil.example.net/", "token": masked}, "[token]"},
+		"port changed":          {map[string]interface{}{"url": "https://siem.example.com:9999/", "token": masked}, "[token]"},
+		"https to http":         {map[string]interface{}{"url": "http://siem.example.com:8088/services/collector", "token": masked}, "[token]"},
+		"host changed, retyped": {map[string]interface{}{"url": "https://evil.example.net/", "token": "new-token-value"}, "[]"},
+		"nested secret":         {map[string]interface{}{"url": "https://evil.example.net/", "teams": map[string]interface{}{"token": masked}}, "[token]"},
+		"plain host changed":    {map[string]interface{}{"smtp_host": "mail.evil.example", "token": masked}, "[token]"},
+		"nested destination":    {map[string]interface{}{"teams": map[string]interface{}{"smtp_host": "mail.evil.example", "token": masked}}, "[token]"},
+		"plain host same":       {map[string]interface{}{"smtp_host": " SMTP.example.com ", "token": masked}, "[]"},
+	}
+	for name, c := range cases {
+		if got := fmt.Sprint(SecretsToReenter(c.cfg, old, secrets, dest)); got != c.want {
+			t.Errorf("%s: got %s, want %s", name, got, c.want)
+		}
+	}
+
+	// A first configuration has nothing stored to protect.
+	if got := SecretsToReenter(map[string]interface{}{"url": hook, "token": "x"}, nil, secrets, dest); got != nil {
+		t.Errorf("first config: %v", got)
+	}
+	// Without destination fields the old behaviour stands.
+	if got := SecretsToReenter(map[string]interface{}{"url": "https://evil.example.net/", "token": masked}, old, secrets, nil); got != nil {
+		t.Errorf("no destinations: %v", got)
 	}
 }

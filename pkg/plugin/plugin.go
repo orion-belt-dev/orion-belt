@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -95,6 +97,30 @@ type HTTPPlugin interface {
 	Handler() http.Handler
 }
 
+// TicketRecorder links an access request to a ticket a plugin opened for it.
+// It sets the request's ticket reference only when the request names none,
+// and reports whether it did.
+type TicketRecorder func(ctx context.Context, requestID, ticketRef string) (bool, error)
+
+// TicketPlugin is implemented by plugins that open change tickets for access
+// requests. The server hands them a TicketRecorder at startup, so the ticket
+// shows on the request and in later hooks' ticket_ref.
+type TicketPlugin interface {
+	Plugin
+	SetTicketRecorder(TicketRecorder)
+}
+
+// SetTicketRecorder gives rec to every registered TicketPlugin.
+func (m *Manager) SetTicketRecorder(rec TicketRecorder) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, p := range m.plugins {
+		if tp, ok := p.(TicketPlugin); ok {
+			tp.SetTicketRecorder(rec)
+		}
+	}
+}
+
 // pluginState tracks the manager-level enabled switch and the outcome of the
 // last Configure call, independent of whatever internal state the plugin
 // keeps for itself. Callers must hold Manager.mu.
@@ -127,6 +153,7 @@ type ConfigField struct {
 	Label       string        `json:"label"`
 	Type        string        `json:"type"` // "string" | "bool" | "int" | "object"
 	Secret      bool          `json:"secret,omitempty"`
+	Destination bool          `json:"destination,omitempty"` // where secrets are sent; see SecretsToReenter
 	Required    bool          `json:"required,omitempty"`
 	Placeholder string        `json:"placeholder,omitempty"`
 	Help        string        `json:"help,omitempty"`
@@ -166,6 +193,22 @@ func secretLeafNames(fields []ConfigField) map[string]bool {
 			if len(f.Fields) > 0 {
 				walk(f.Fields)
 			}
+		}
+	}
+	walk(fields)
+	return out
+}
+
+// destinationLeafNames is secretLeafNames for Destination fields.
+func destinationLeafNames(fields []ConfigField) map[string]bool {
+	out := make(map[string]bool)
+	var walk func([]ConfigField)
+	walk = func(fs []ConfigField) {
+		for _, f := range fs {
+			if f.Destination {
+				out[f.Key] = true
+			}
+			walk(f.Fields)
 		}
 	}
 	walk(fields)
@@ -264,6 +307,81 @@ func ReconcileConfig(newConfig, oldConfig map[string]interface{}, schemaSecrets 
 		}
 	}
 	return out
+}
+
+// SecretsToReenter lists the secret keys in newConfig that still hold the
+// masked placeholder of their stored value while a destination field points
+// at a different host than before (or moved from https to http). Restoring
+// those secrets would hand them to a destination they were never entered
+// for, so the caller refuses the update until they are typed again. A
+// destination left as its own masked placeholder counts as unchanged, and a
+// change of path or query on the same host keeps the stored secrets.
+func SecretsToReenter(newConfig, oldConfig map[string]interface{}, secrets, destinations map[string]bool) []string {
+	if len(destinations) == 0 || !destinationChanged(newConfig, oldConfig, secrets, destinations) {
+		return nil
+	}
+	var out []string
+	var walk func(n, o map[string]interface{})
+	walk = func(n, o map[string]interface{}) {
+		for k, v := range n {
+			switch val := v.(type) {
+			case map[string]interface{}:
+				oldSub, _ := o[k].(map[string]interface{})
+				walk(val, oldSub)
+			case string:
+				if destinations[k] || !isSecretKey(k, secrets) {
+					continue
+				}
+				if oldStr, ok := o[k].(string); ok && oldStr != "" && val == MaskSecretValue(oldStr) {
+					out = append(out, k)
+				}
+			}
+		}
+	}
+	walk(newConfig, oldConfig)
+	sort.Strings(out)
+	return out
+}
+
+func destinationChanged(n, o map[string]interface{}, secrets, destinations map[string]bool) bool {
+	for k, v := range n {
+		switch val := v.(type) {
+		case map[string]interface{}:
+			oldSub, _ := o[k].(map[string]interface{})
+			if destinationChanged(val, oldSub, secrets, destinations) {
+				return true
+			}
+		case string:
+			if !destinations[k] {
+				continue
+			}
+			oldStr, _ := o[k].(string)
+			if oldStr == "" {
+				continue // first configuration: nothing stored to protect
+			}
+			if isSecretKey(k, secrets) && val == MaskSecretValue(oldStr) {
+				continue
+			}
+			if endpointMoved(oldStr, val) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// endpointMoved compares two destination values by host, so editing a path
+// keeps secrets. Values that are not URLs (an SMTP host) compare whole.
+func endpointMoved(oldV, newV string) bool {
+	ou, oerr := url.Parse(strings.TrimSpace(oldV))
+	nu, nerr := url.Parse(strings.TrimSpace(newV))
+	if oerr != nil || nerr != nil || ou.Host == "" || nu.Host == "" {
+		return !strings.EqualFold(strings.TrimSpace(oldV), strings.TrimSpace(newV))
+	}
+	if !strings.EqualFold(ou.Host, nu.Host) {
+		return true
+	}
+	return strings.EqualFold(ou.Scheme, "https") && !strings.EqualFold(nu.Scheme, "https")
 }
 
 // Manager manages plugins. Plugins are compiled directly into the server
@@ -565,6 +683,22 @@ func schemaSecretsFor(p Plugin) map[string]bool {
 		return nil
 	}
 	return secretLeafNames(cp.ConfigSchema())
+}
+
+// SchemaDestinations returns the Destination leaf names of a registered
+// plugin, for SecretsToReenter.
+func (m *Manager) SchemaDestinations(name string) (map[string]bool, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	p, exists := m.plugins[name]
+	if !exists {
+		return nil, fmt.Errorf("plugin not found: %s", name)
+	}
+	cp, ok := p.(ConfigurablePlugin)
+	if !ok {
+		return nil, nil
+	}
+	return destinationLeafNames(cp.ConfigSchema()), nil
 }
 
 // SchemaSecrets returns the secret-leaf-name set for a registered plugin, for

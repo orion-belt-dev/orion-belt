@@ -49,6 +49,13 @@ tags:
   - name: Machines
   - name: Permissions
   - name: Access Requests
+  - name: Capability Definitions
+    description: |
+      Named capabilities admins define, such as "restart payment service",
+      mapped to machines, logins and commands. Every edit stores a new
+      immutable version and archiving replaces deletion, so a stored
+      (definition, version) reference always resolves. Commands are recorded,
+      not enforced.
   - name: Sessions
   - name: Audit
   - name: Reports
@@ -280,6 +287,68 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           description: Password set but TOTP not enrolled
+
+  /api/v1/public/auth/oidc:
+    get:
+      tags: [Auth]
+      summary: Whether the console offers single sign-on
+      security: []
+      responses:
+        "200":
+          description: Single sign-on settings the login page needs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                properties:
+                  enabled: { type: boolean }
+                  display_name: { type: string, description: Label for the sign-in button }
+                  login_url: { type: string, example: /api/v1/public/auth/oidc/login }
+
+  /api/v1/public/auth/oidc/login:
+    get:
+      tags: [Auth]
+      summary: Start single sign-on (browser redirect)
+      description: |
+        Redirects the browser to the OpenID Connect provider (authorization
+        code flow with PKCE and a nonce). A short-lived `ob_oidc_state`
+        cookie binds the login to this browser. If the provider can't be
+        reached, redirects to `/ui/login?sso_error=provider_unavailable`.
+      security: []
+      responses:
+        "302":
+          description: To the provider, or back to the login page with `sso_error`
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/public/auth/oidc/callback:
+    get:
+      tags: [Auth]
+      summary: Finish single sign-on (browser redirect)
+      description: |
+        The provider redirects here. The server checks `state` against the
+        browser's cookie, redeems `code` with the PKCE verifier, verifies the
+        ID token (signature, issuer, audience, expiry, nonce, and `amr` when
+        `require_amr` is set) and matches the configured claim to an existing
+        local username. On success it redirects to `/ui/login?code=…` with a
+        single-use bootstrap code (redeemed by
+        `/public/auth/browser-bootstrap/redeem`), audited as
+        `auth.login.oidc`. Otherwise it redirects to
+        `/ui/login?sso_error=` with one of `expired`, `denied_by_provider`,
+        `invalid_response`, `no_account`, `mfa_required`,
+        `provider_unavailable` or `busy`. Refused logins for a known identity
+        are audited as `auth.login.oidc.denied`.
+      security: []
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "302":
+          description: To the login page with a bootstrap code or `sso_error`
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/public/auth/browser-bootstrap/redeem:
     post:
@@ -1165,6 +1234,180 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  /api/v1/capability-definitions:
+    get:
+      tags: [Capability Definitions]
+      summary: List capability definitions
+      description: Ordered by name. Any signed-in user.
+      parameters:
+        - name: archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Include archived definitions.
+      responses:
+        "200":
+          description: Definitions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CapabilityDefinition"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/capability-definitions/{id}:
+    get:
+      tags: [Capability Definitions]
+      summary: Get a capability definition in its current version
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "200":
+          description: Definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityDefinition"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/capability-definitions/{id}/versions:
+    get:
+      tags: [Capability Definitions]
+      summary: List every version of a definition, newest first
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "200":
+          description: Versions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CapabilityVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/capability-definitions/{id}/versions/{version}:
+    get:
+      tags: [Capability Definitions]
+      summary: Get one version of a definition
+      description: Archived definitions resolve too.
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/admin/capability-definitions:
+    post:
+      tags: [Capability Definitions]
+      summary: Create a capability definition (admin or operator)
+      description: Stored as version 1 and audited as `capability.create`. Names are unique among live definitions, ignoring case.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CapabilityDefinitionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityDefinition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/admin/capability-definitions/{id}:
+    put:
+      tags: [Capability Definitions]
+      summary: Replace a capability definition, adding a version (admin or operator)
+      description: |
+        `version` must be the current version. An edit based on an older one,
+        or on an archived definition, is refused with 409. An edit that
+        changes nothing returns the current version without adding one.
+        Audited as `capability.update`.
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CapabilityDefinitionInput"
+                - type: object
+                  required: [version]
+      responses:
+        "200":
+          description: Saved definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityDefinition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Capability Definitions]
+      summary: Archive a capability definition (admin or operator)
+      description: The definition leaves the default list and can no longer be edited; its versions stay readable. Audited as `capability.archive`; archiving twice is a no-op.
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "200":
+          description: Archived definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityDefinition"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/access/explain:
     get:
@@ -2121,6 +2364,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotificationPrefsResponse"
+
+  /api/v1/ticket-policy:
+    get:
+      tags: [Access Requests]
+      summary: Get the ticket policy
+      description: Whether access requests must name a change ticket, and in what format. Any signed-in user; tickets are optional when no policy has been set.
+      responses:
+        "200":
+          description: Ticket policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketPolicy"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/admin/ticket-policy:
+    put:
+      tags: [Access Requests]
+      summary: Replace the ticket policy (admin only)
+      description: Audited as `ticket_policy.update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketPolicy"
+      responses:
+        "200":
+          description: Saved policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketPolicy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /api/v1/admin/risk-policy:
     get:
@@ -3253,6 +3536,9 @@ components:
           $ref: "#/components/schemas/RiskSignals"
         risk_decision:
           $ref: "#/components/schemas/RiskDecision"
+        ticket_ref:
+          type: string
+          description: Change ticket the request is traced to, given by the requester or recorded by a ticketing plugin. Absent when none.
     RiskDecision:
       type: object
       properties:
@@ -3378,6 +3664,113 @@ components:
           default: both
         reason: { type: string }
         duration: { type: integer, description: Duration in seconds; omit for 30m default; 0 = unlimited }
+        ticket_ref:
+          type: string
+          maxLength: 128
+          description: Change ticket for the request. Required, and checked against a format, when the ticket policy says so; no spaces.
+    CapabilityTarget:
+      type: object
+      description: One machine selection. Exactly one of `machine_id` and `machine_tags` is set.
+      required: [access_type]
+      properties:
+        machine_id:
+          type: string
+        machine_tags:
+          type: object
+          description: Selects every machine carrying all of these tags.
+          maxProperties: 10
+          additionalProperties: { type: string }
+        access_type:
+          type: string
+          enum: [ssh, scp, both, rdp, vnc, k8s]
+        remote_users:
+          type: array
+          description: Logins, or for k8s namespace/role scopes. Required for ssh/scp/both; empty for rdp and vnc.
+          maxItems: 20
+          items: { type: string }
+        commands:
+          type: array
+          description: What the capability is for. Recorded with each version, not enforced.
+          maxItems: 50
+          items: { type: string, maxLength: 512 }
+    CapabilityDefinitionInput:
+      type: object
+      required: [name, targets]
+      properties:
+        name: { type: string, maxLength: 128 }
+        description: { type: string, maxLength: 2000 }
+        targets:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CapabilityTarget"
+        relationships:
+          type: array
+          description: Offer the capability only to users related to a target machine in one of these ways. Empty offers it to everyone.
+          items:
+            type: string
+            enum: [grant, request, session, tag, directory]
+        version:
+          type: integer
+          minimum: 1
+          description: The version an update is based on. Ignored on create.
+    CapabilityDefinition:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CapabilityTarget"
+        relationships:
+          type: array
+          items: { type: string }
+        version: { type: integer, minimum: 1 }
+        archived_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string }
+    CapabilityVersion:
+      type: object
+      properties:
+        definition_id: { type: string }
+        version: { type: integer, minimum: 1 }
+        name: { type: string }
+        description: { type: string }
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CapabilityTarget"
+        relationships:
+          type: array
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+    TicketPolicy:
+      type: object
+      properties:
+        required:
+          type: boolean
+          description: Refuse access requests that name no ticket_ref.
+        pattern:
+          type: string
+          maxLength: 256
+          description: Regular expression (RE2) the whole reference must match, e.g. `[A-Z][A-Z0-9]+-[0-9]+`.
+        url_template:
+          type: string
+          description: Link for a reference, with `{ticket}` standing for the reference.
+          example: https://example.atlassian.net/browse/{ticket}
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_by:
+          type: string
+          readOnly: true
     Session:
       type: object
       properties:

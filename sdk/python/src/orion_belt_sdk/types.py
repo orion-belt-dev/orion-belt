@@ -114,6 +114,7 @@ class AccessRequest(TypedDict, total=False):
     expires_at: str
     risk_signals: RiskSignals
     risk_decision: RiskDecision
+    ticket_ref: str
 
 
 class Session(TypedDict, total=False):
@@ -218,6 +219,60 @@ class RiskPolicy(TypedDict, total=False):
     escalate: EscalateRule
     updated_at: str
     updated_by: str
+
+
+class TicketPolicy(TypedDict, total=False):
+    required: bool
+    # Regular expression the whole reference must match.
+    pattern: str
+    # Link for a reference; {ticket} stands for the reference.
+    url_template: str
+    updated_at: str
+    updated_by: str
+
+
+class CapabilityTarget(TypedDict, total=False):
+    # Exactly one of machine_id and machine_tags is set.
+    machine_id: str
+    machine_tags: dict[str, str]
+    access_type: str
+    remote_users: list[str]
+    # Recorded with each version, not enforced.
+    commands: list[str]
+
+
+class CapabilityDefinitionInput(TypedDict, total=False):
+    name: str
+    description: str
+    targets: list[CapabilityTarget]
+    relationships: list[str]
+    # The version an update is based on; omit on create.
+    version: int
+
+
+class CapabilityDefinition(TypedDict, total=False):
+    id: str
+    name: str
+    description: str
+    targets: list[CapabilityTarget]
+    relationships: list[str]
+    version: int
+    archived_at: str
+    created_at: str
+    created_by: str
+    updated_at: str
+    updated_by: str
+
+
+class CapabilityVersion(TypedDict, total=False):
+    definition_id: str
+    version: int
+    name: str
+    description: str
+    targets: list[CapabilityTarget]
+    relationships: list[str]
+    created_at: str
+    created_by: str
 
 
 class AccessAnomaly(TypedDict, total=False):
@@ -400,6 +455,12 @@ UsageDashboard = TypedDict(
 )
 
 
+class OIDCInfo(TypedDict, total=False):
+    enabled: bool
+    display_name: str
+    login_url: str
+
+
 class GatewayInfo(TypedDict, total=False):
     public_url: str
     ui_url: str
@@ -463,6 +524,7 @@ class PluginConfigField(TypedDict, total=False):
     label: str
     type: str
     secret: bool
+    destination: bool
     required: bool
     placeholder: str
     help: str
@@ -590,6 +652,7 @@ class CreateAccessRequestRequest(TypedDict, total=False):
     duration: int
     access_type: str
     remote_users: list[str]
+    ticket_ref: str
 
 
 class CreateUserRequest(TypedDict, total=False):
