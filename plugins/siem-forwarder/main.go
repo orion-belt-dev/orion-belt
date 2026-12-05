@@ -22,12 +22,16 @@ import (
 	"io"
 	"log"
 	"math"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -187,7 +191,7 @@ func (f *Forwarder) ConfigSchema() []plugin.ConfigField {
 			Key:   "ca_file",
 			Label: "CA certificate file",
 			Type:  "string",
-			Help:  "Optional PEM file on the server, for an endpoint whose certificate the system trust store does not cover.",
+			Help:  "Optional absolute path to a .pem, .crt or .cer file on the server, for an endpoint whose certificate the system trust store does not cover.",
 		},
 		{Key: "batch_size", Label: "Batch size", Type: "int", Placeholder: strconv.Itoa(defaultBatchSize), Help: "Most events per request (1-1000)."},
 		{Key: "queue_size", Label: "Queue size", Type: "int", Placeholder: strconv.Itoa(defaultQueueSize), Help: "Most events held while the endpoint is unreachable. When full, the oldest event is dropped and logged."},
@@ -581,10 +585,12 @@ func parseConfig(raw map[string]interface{}) (*config, error) {
 	cfg.maxBackoff = time.Duration(backoff) * time.Second
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second, Control: refuseMetadataAddrs}
+	transport.DialContext = dialer.DialContext
 	if caFile := stringValue(raw, "ca_file"); caFile != "" {
-		pem, err := os.ReadFile(caFile)
+		pem, err := readCAFile(caFile)
 		if err != nil {
-			return nil, fmt.Errorf("read ca_file: %w", err)
+			return nil, err
 		}
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(pem) {
@@ -592,8 +598,65 @@ func parseConfig(raw map[string]interface{}) (*config, error) {
 		}
 		transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 	}
-	cfg.client = &http.Client{Transport: transport}
+	cfg.client = &http.Client{
+		Transport: transport,
+		// A redirect could point the forwarder somewhere the admin never
+		// configured; the endpoint must answer at the configured URL.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	return cfg, nil
+}
+
+// maxCAFileSize bounds ca_file; a CA bundle is a few hundred KiB at most.
+const maxCAFileSize = 1 << 20
+
+// readCAFile reads a PEM bundle named by ca_file. It must be an absolute,
+// clean path to a regular .pem, .crt or .cer file, so the setting cannot be
+// used to read arbitrary files through the plugin.
+func readCAFile(name string) ([]byte, error) {
+	if !filepath.IsAbs(name) || strings.Contains(name, "..") || filepath.Clean(name) != name {
+		return nil, errors.New("ca_file must be an absolute path without ..")
+	}
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".pem", ".crt", ".cer":
+	default:
+		return nil, errors.New("ca_file must end in .pem, .crt or .cer")
+	}
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, fmt.Errorf("read ca_file: %w", err)
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("read ca_file: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxCAFileSize {
+		return nil, errors.New("ca_file must be a regular file of at most 1 MiB")
+	}
+	return io.ReadAll(io.LimitReader(f, maxCAFileSize))
+}
+
+// refuseMetadataAddrs stops connections to link-local, multicast and
+// unspecified addresses, where cloud metadata services live
+// (169.254.169.254, fd00:ec2::254). It runs on the resolved address, so a
+// hostname that resolves there is refused too. Private and loopback
+// addresses stay allowed: SIEM collectors usually sit on them.
+func refuseMetadataAddrs(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return fmt.Errorf("unexpected dial address %q", host)
+	}
+	ip = ip.Unmap()
+	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() ||
+		ip == netip.MustParseAddr("fd00:ec2::254") {
+		return fmt.Errorf("refusing to connect to %s: link-local and metadata addresses are not allowed", ip)
+	}
+	return nil
 }
 
 func stringValue(raw map[string]interface{}, key string) string {

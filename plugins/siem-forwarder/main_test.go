@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -443,6 +444,74 @@ func TestCAFileIsTrusted(t *testing.T) {
 	}
 	if _, err := parseConfig(map[string]interface{}{"url": srv.URL, "format": "json", "ca_file": bad}); err == nil {
 		t.Fatal("ca_file without certificates accepted")
+	}
+	dir := t.TempDir()
+	big := filepath.Join(dir, "big.pem")
+	if err := os.WriteFile(big, make([]byte, maxCAFileSize+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, path := range map[string]string{
+		"relative":     "ca.pem",
+		"dot-dot":      dir + "/../ca.pem",
+		"unclean":      dir + "//ca.pem",
+		"not a cert":   "/etc/passwd",
+		"directory":    dir + ".pem",
+		"too large":    big,
+		"missing":      filepath.Join(dir, "missing.pem"),
+		"dir with ext": mkdirPEM(t),
+	} {
+		if _, err := readCAFile(path); err == nil {
+			t.Errorf("%s: ca_file %q accepted", name, path)
+		}
+	}
+}
+
+func mkdirPEM(t *testing.T) string {
+	p := filepath.Join(t.TempDir(), "certs.pem")
+	if err := os.Mkdir(p, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestRefuseMetadataAddrs(t *testing.T) {
+	for addr, ok := range map[string]bool{
+		"10.0.0.5:8088":           true,
+		"127.0.0.1:8088":          true,
+		"[::1]:8088":              true,
+		"203.0.113.9:443":         true,
+		"169.254.169.254:80":      false,
+		"[fe80::1]:80":            false,
+		"[fd00:ec2::254]:80":      false,
+		"[::ffff:169.254.1.1]:80": false,
+		"0.0.0.0:80":              false,
+		"224.0.0.1:80":            false,
+		"no-port":                 false,
+		"host.example:80":         false,
+	} {
+		if err := refuseMetadataAddrs("tcp", addr, nil); (err == nil) != ok {
+			t.Errorf("%s: err=%v, want allowed=%v", addr, err, ok)
+		}
+	}
+}
+
+// The forwarder does not follow redirects: a 3xx is a permanent failure.
+func TestRedirectNotFollowed(t *testing.T) {
+	hits := 0
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }))
+	defer target.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+	cfg, err := parseConfig(map[string]interface{}{"url": srv.URL, "format": "json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = NewPlugin().(*Forwarder).send(context.Background(), cfg, []Event{{ID: "1"}})
+	var perm *permanentError
+	if !errors.As(err, &perm) || hits != 0 {
+		t.Fatalf("redirect: err=%v hits=%d", err, hits)
 	}
 }
 

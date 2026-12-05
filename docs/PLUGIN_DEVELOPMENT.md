@@ -269,7 +269,7 @@ page:
 | `token` | HEC token (sent as `Authorization: Splunk <token>`, required for `splunk_hec`), or a bearer token for `json`. |
 | `events` | Comma-separated subset of the hooks above; empty forwards all of them. |
 | `index`, `source`, `sourcetype` | HEC envelope fields. `source` defaults to `orion-belt`, `sourcetype` to `orion-belt:event`. |
-| `ca_file` | PEM file on the server to trust for the endpoint's certificate. |
+| `ca_file` | Absolute path to a `.pem`, `.crt` or `.cer` file on the server (at most 1 MiB) to trust for the endpoint's certificate. |
 | `batch_size` | Most events per request, 1-1000 (default 100). |
 | `queue_size` | Most events held while the endpoint is down (default 10000). |
 | `max_backoff_seconds` | Retry delay cap (default 300). |
@@ -299,6 +299,13 @@ batch with a log line, since retrying cannot fix it. When the queue is full
 the oldest event is dropped and logged. The queue lives in memory: on
 shutdown the plugin tries once more to deliver it, and whatever is still
 queued after that is lost.
+
+The endpoint has to answer at the configured URL: redirects are not
+followed, and a `3xx` drops the batch like other `4xx` answers. The plugin
+refuses to connect to link-local, multicast and unspecified addresses,
+where cloud metadata services live (`169.254.169.254`, `fd00:ec2::254`),
+even when a hostname resolves to one. Private and loopback addresses work,
+so a collector on the same network or host is fine.
 
 ### Change tickets and Jira
 
