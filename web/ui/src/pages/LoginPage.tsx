@@ -25,7 +25,8 @@ const SSO_ERRORS: Record<string, string> = {
   denied_by_provider: "The identity provider did not complete the sign-in.",
   expired: "That sign-in took too long or was opened in another browser. Start again.",
   invalid_response: "The identity provider's answer could not be verified. Ask an admin to check the SSO settings.",
-  no_account: "Your identity provider account has no matching Orion Belt user. Ask an admin to create one with the same username.",
+  no_account:
+    "Your identity provider account has no Orion Belt user, and this server does not create one for it. Ask an admin for access.",
   mfa_required: "Sign in to your identity provider with a second factor, then try again.",
   busy: "Too many sign-ins are in progress. Try again in a minute.",
 };

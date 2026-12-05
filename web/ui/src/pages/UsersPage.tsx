@@ -5,10 +5,11 @@ import { api } from "../lib/api";
 import type { User } from "../lib/types";
 import { Badge } from "../components/Badge";
 import { useAuth } from "../auth/AuthContext";
-import { canApprove } from "../lib/nav";
+import { canApprove, roleOf } from "../lib/nav";
 import { useToast } from "../components/Toast";
 import { Pagination, SortTh, TableToolbar, useTableState } from "../components/DataTable";
 import { shortId } from "../lib/format";
+import { IdPGroupMappingsCard } from "../components/IdPGroupMappingsCard";
 
 type Draft = { email: string; role: string; public_key: string };
 
@@ -246,6 +247,7 @@ export function UsersPage() {
           onPage={table.setPage}
         />
       </div>
+      {manage ? <IdPGroupMappingsCard canEdit={roleOf(user) === "admin"} /> : null}
     </>
   );
 }

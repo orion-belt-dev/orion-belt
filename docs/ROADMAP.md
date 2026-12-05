@@ -3,7 +3,7 @@
 ## Current Status
 
 **Version:** v1.6.0
-**Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags. OIDC console sign-in is on `master`; IdP group mapping, the secrets vault and the database gateway are next.
+**Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags. OIDC console sign-in with user provisioning and IdP group mapping is on `master`; the secrets vault and the database gateway are next.
 
 ## Unreleased on `master`
 
@@ -11,6 +11,9 @@
 - Change tickets on access requests: optional or required `ticket_ref` with a format check, and a Jira plugin that opens or comments on issues (#52)
 - OIDC single sign-on for the web console: authorization code flow with PKCE, logins mapped to existing users, optional `amr` check ([SETUP.md](SETUP.md#single-sign-on-oidc), #11)
 - Capability definitions: admin-defined, named and versioned capabilities mapped to machines, logins and commands, with optimistic concurrency and archiving ([CAPABILITIES.md](CAPABILITIES.md), #55)
+- OIDC user provisioning on first sign-in, gated by allowed domains and allowed/denied groups ([SETUP.md](SETUP.md#creating-users-on-first-sign-in), #14)
+- IdP group mappings to roles and machine grants, applied at each sign-in and on mapping changes, with grants revoked when the group is gone (`oadmin idp-mappings`, [SETUP.md](SETUP.md#mapping-groups-to-roles-and-grants), #15, #16)
+- `osh login` and token login accept any key enrolled under the account, not only the primary key, so users created by single sign-on can use the CLIs (#18)
 
 ## Releases since v1.0.0
 
@@ -32,7 +35,7 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 
 | Issue | Size | Notes |
 |-------|------|-------|
-| #14 JIT provisioning, #15 group mapping, #16 de-provisioning, #18 SSH with IdP users | M–L | Build on OIDC sign-in (#11) |
+| #16 de-provisioning: background poll | S–M | Removal at sign-in and on mapping changes shipped; a poll needs stored refresh tokens or a provider directory API |
 | #12 SAML login, #13 LDAP/AD sync | L | Independent of OIDC; need an IdP in the test lab |
 | #20 Secrets vault: storage | L | Reuses the recording AES-256-GCM approach; unblocks #21–#28 |
 | #42 OPA policy integration | L | Unblocks #46 and #56 |
@@ -263,7 +266,7 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 ### After 1.0 — identity and bigger features
 
 - [x] OIDC console sign-in (Okta / Entra / Keycloak / Google / …) ([SETUP.md](SETUP.md#single-sign-on-oidc), #11)
-- [ ] Map IdP groups to roles/grants (#15)
+- [x] Map IdP groups to roles/grants ([SETUP.md](SETUP.md#mapping-groups-to-roles-and-grants), #15)
 - [x] Local break-glass admin (#17)
 - [ ] HA / DB replicas
 - [x] JIT access (TTL, `access_type`, reject notify, stale expiry)

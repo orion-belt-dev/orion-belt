@@ -63,6 +63,23 @@ export type CapabilityTarget = {
   commands?: string[];
 };
 
+export type IdPGrant = {
+  machine_id?: string;
+  machine_tags?: Record<string, string>;
+  access_type: string;
+  remote_users?: string[];
+};
+
+export type IdPGroupMapping = {
+  id: string;
+  group: string;
+  role?: string;
+  grant?: IdPGrant;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type CapabilityDefinition = {
   id: string;
   name: string;

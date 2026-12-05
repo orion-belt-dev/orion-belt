@@ -107,7 +107,7 @@ Facts about other projects come from their own documentation: Teleport's [featur
 - **Clients:** `osh`, `ocp` and `oadmin`, or standard OpenSSH (`user+machine@gateway`).
 - **Just-in-time access:** request, approve, and receive a time-limited grant from the console, the API, or Slack, Discord, Teams and Rocket.Chat. Admins can require a change ticket on every request.
 - **Web console:** terminal, file browser, session playback and live watch, and management of users, machines and permissions.
-- **Single sign-on (after 1.6.0):** OpenID Connect for the console, with PKCE, logins matched to existing users and an optional second-factor check; see [SETUP.md](docs/SETUP.md#single-sign-on-oidc).
+- **Single sign-on (after 1.6.0):** OpenID Connect for the console, with PKCE and an optional second-factor check. Accounts can be created on first sign-in within allow/deny rules, and provider groups map to roles and machine grants that are revoked when the group is gone; see [SETUP.md](docs/SETUP.md#single-sign-on-oidc).
 - **Capability definitions (after 1.6.0):** named, versioned descriptions of what access is for ("restart payment service"), mapped to machines, logins and commands; see [CAPABILITIES.md](docs/CAPABILITIES.md).
 - **Usage dashboard:** access volume, approval latency and most-used targets over a rolling window.
 - **Compliance and risk:** SOC2, ISO 27001 and PCI reports (CSV/PDF/JSON), explain-access, risk-based auto-approve/escalate, anomaly flags; see [COMPLIANCE_REPORTS.md](docs/COMPLIANCE_REPORTS.md) and [RISK.md](docs/RISK.md).
