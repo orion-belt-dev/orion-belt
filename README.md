@@ -24,7 +24,7 @@ Agents dial out. Sessions are recorded. Access expires on its own.
 
 Orion Belt is a self-hosted access gateway for SSH, RDP, VNC and Kubernetes, with privileged access management (PAM) workflows. Agents on your servers connect out to the gateway over reverse SSH, so targets need no inbound ports. The gateway adds session recording and live watch, just-in-time access with approvals, MFA and WebAuthn, relationship-based access control (ReBAC), and an optional SSH certificate authority.
 
-> Version 1.6.0 is the current release. Orion Belt is free and open source under the [GNU AGPL v3.0](LICENSE). See [orion-belt.dev](https://orion-belt.dev) for details.
+> Version 1.7.0 is the current release. Orion Belt is free and open source under the [GNU AGPL v3.0](LICENSE). See [orion-belt.dev](https://orion-belt.dev) for details.
 
 ## Orion Belt in Action
 
@@ -69,9 +69,9 @@ For the full walkthrough, including an agent on a real machine, see
 - Agents connect out over reverse SSH, so target hosts need no inbound firewall rules.
 - SSH and web terminal sessions are recorded and can be watched live.
 - Just-in-time access with approvals from the console, the API, or chat (ChatOps), optionally tied to a change ticket.
-- MFA with TOTP and WebAuthn. After 1.6.0, single sign-on for the console through OpenID Connect.
+- MFA with TOTP and WebAuthn, and single sign-on for the console through OpenID Connect.
 - ReBAC authorization, optionally backed by OpenFGA.
-- Events to your SIEM: Splunk HEC or any endpoint that takes JSON (after 1.6.0).
+- Events to your SIEM: Splunk HEC or any endpoint that takes JSON.
 - Linux packages for deb, rpm, apk and pacman distributions, clients for macOS, Windows and the BSDs.
 
 ## How it compares
@@ -85,7 +85,7 @@ Most people who look at Orion Belt are also looking at Teleport or Warpgate. Bot
 | Protocols | SSH, SCP, RDP, VNC, Kubernetes | SSH, Kubernetes, databases, web apps, Windows desktops | SSH, HTTPS, Kubernetes, MySQL, PostgreSQL, RDP, VNC |
 | Session recording | SSH and web terminal, live and replay; RDP and VNC audited but not recorded | Yes | Yes, live and replay |
 | Access requests | Built in: console, CLI, API and chat, with risk-based auto-approve and change tickets | Role requests from the CLI, reviewed by an admin with `tctl`; full just-in-time access is Enterprise | Admin-issued tickets, user ticket requests, and optional approval of each connection |
-| Single sign-on | OIDC for the console (after 1.6.0) | GitHub only; OIDC and SAML are Enterprise | OIDC |
+| Single sign-on | OIDC for the console | GitHub only; OIDC and SAML are Enterprise | OIDC |
 | What you run | One Go binary and PostgreSQL | One binary with several services and a storage backend | One Rust binary with SQLite |
 
 Where Orion Belt falls short today, so you can decide before installing it:
@@ -107,11 +107,11 @@ Facts about other projects come from their own documentation: Teleport's [featur
 - **Clients:** `osh`, `ocp` and `oadmin`, or standard OpenSSH (`user+machine@gateway`).
 - **Just-in-time access:** request, approve, and receive a time-limited grant from the console, the API, or Slack, Discord, Teams and Rocket.Chat. Admins can require a change ticket on every request.
 - **Web console:** terminal, file browser, session playback and live watch, and management of users, machines and permissions.
-- **Single sign-on (after 1.6.0):** OpenID Connect for the console, with PKCE, logins matched to existing users and an optional second-factor check; see [SETUP.md](docs/SETUP.md#single-sign-on-oidc).
-- **Capability definitions (after 1.6.0):** named, versioned descriptions of what access is for ("restart payment service"), mapped to machines, logins and commands; see [CAPABILITIES.md](docs/CAPABILITIES.md).
+- **Single sign-on:** OpenID Connect for the console, with PKCE, logins matched to existing users and an optional second-factor check; see [SETUP.md](docs/SETUP.md#single-sign-on-oidc).
+- **Capability definitions:** named, versioned descriptions of what access is for ("restart payment service"), mapped to machines, logins and commands; see [CAPABILITIES.md](docs/CAPABILITIES.md).
 - **Usage dashboard:** access volume, approval latency and most-used targets over a rolling window.
 - **Compliance and risk:** SOC2, ISO 27001 and PCI reports (CSV/PDF/JSON), explain-access, risk-based auto-approve/escalate, anomaly flags; see [COMPLIANCE_REPORTS.md](docs/COMPLIANCE_REPORTS.md) and [RISK.md](docs/RISK.md).
-- **Plugins:** audit logging, email, webhook and Slack notifications, ChatOps approvals, and after 1.6.0 SIEM forwarding and Jira tickets, configured from the console; see [PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md).
+- **Plugins:** audit logging, email, webhook and Slack notifications, ChatOps approvals, SIEM forwarding and Jira tickets, configured from the console; see [PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md).
 - **Operations:** Prometheus metrics, JSON logs, an OpenAPI specification, and GPG-signed deb/rpm plus RSA-signed apk repositories.
 
 ## Architecture
@@ -213,7 +213,7 @@ Per-system steps for the gateway, agents and clients, plus building from source:
 
 - All connections use SSH. Recordings can be encrypted at rest with AES-GCM.
 - ReBAC, optionally backed by OpenFGA, controls access to each machine and remote account.
-- MFA supports TOTP and WebAuthn, and SSH logins accept FIDO `sk-*` keys. After 1.6.0 the console can also sign in through an OpenID Connect provider, matched to users that already exist.
+- MFA supports TOTP and WebAuthn, and SSH logins accept FIDO `sk-*` keys. The console can also sign in through an OpenID Connect provider, matched to users that already exist.
 - Plugin credentials stay tied to the host they were entered for: pointing a plugin at a new host means entering them again.
 - Temporary access expires automatically. The audit log records access and configuration changes.
 - There is no open signup. Accounts are created by an admin or operator; only the very first account on a new install can be created without signing in.

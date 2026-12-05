@@ -2,15 +2,12 @@
 
 ## Current Status
 
-**Version:** v1.6.0
-**Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags. OIDC console sign-in is on `master`; IdP group mapping, the secrets vault and the database gateway are next.
+**Version:** v1.7.0
+**Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags, OIDC console sign-in, SIEM forwarding, change tickets and capability definitions. IdP group mapping, the secrets vault and the database gateway are next.
 
 ## Unreleased on `master`
 
-- SIEM forwarding plugin: access, approval, login and session events to Splunk HEC or a JSON endpoint, with retry and backoff (#51)
-- Change tickets on access requests: optional or required `ticket_ref` with a format check, and a Jira plugin that opens or comments on issues (#52)
-- OIDC single sign-on for the web console: authorization code flow with PKCE, logins mapped to existing users, optional `amr` check ([SETUP.md](SETUP.md#single-sign-on-oidc), #11)
-- Capability definitions: admin-defined, named and versioned capabilities mapped to machines, logins and commands, with optimistic concurrency and archiving ([CAPABILITIES.md](CAPABILITIES.md), #55)
+Nothing yet.
 
 ## Releases since v1.0.0
 
@@ -23,6 +20,7 @@
 | v1.5.0 | Python and TypeScript SDKs for every `/api/v1` endpoint (PR #155, #161), agent remote management: reload, drain, update (#71), permission editor with bulk grants and effective access (#70), standardised API errors (#66), tunnels survive network drops, fixes from a security audit by maintainer Mohamed Zrouga and Alex McHugh (PR #150), relicensed to AGPL-3.0-only, SLSA level 3 provenance and attestations for every release file and image |
 | v1.5.1 | Server package installs on Fedora Atomic and CoreOS (rpm-ostree) (#193) |
 | v1.6.0 | Add agent onboards Kubernetes clusters and RDP/VNC relays (#195, #198), notification settings rework (#197), readable PDF compliance reports (#194) |
+| v1.7.0 | OIDC console sign-in (#11), SIEM forwarding (#51), change tickets with Jira (#52), capability definitions (#55) |
 
 ## Open work
 
@@ -344,6 +342,8 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 * **v1.3:** Capability catalog, CLI coverage for new endpoints, security hardening, packages for every Linux distro and clients for every OS (pkgs.orion-belt.dev)
 * **v1.4:** Compliance reports, explain-access, risk policy, anomaly flags, recording compression, break-glass admin, RDP/VNC and JIT Kubernetes access
 * **v1.5:** Python and TypeScript SDKs, agent remote management, permission editor, standardised API errors, AGPL-3.0-only, SLSA provenance
+* **v1.6:** Add agent for Kubernetes clusters and remote desktops, notification settings, readable PDF reports
+* **v1.7:** OIDC console sign-in, SIEM forwarding, change tickets with Jira, capability definitions
 * **Later:** IdP group mapping, SAML/LDAP, secrets vault, database gateway, HA, OPA — see [Open work](#open-work)
 
 ---
@@ -363,5 +363,5 @@ Helpful directions right now:
 
 Tags and merged PRs are the history. **v1.0.0** is the first release we call stable SSH PAM (API notes + ops docs + smoke). Open GitHub issues (FR-x.y) are the source of truth for planned work; this file summarises them.
 
-**Last updated:** 2026-11-29  
+**Last updated:** 2026-12-05  
 **Maintainer:** Mohamed Zrouga ([@zrougamed](https://github.com/zrougamed))
