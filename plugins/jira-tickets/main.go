@@ -106,7 +106,7 @@ func (p *Plugin) Version() string { return p.version }
 
 func (p *Plugin) ConfigSchema() []plugin.ConfigField {
 	return []plugin.ConfigField{
-		{Key: "base_url", Label: "Jira URL", Type: "string", Required: true, Placeholder: "https://example.atlassian.net"},
+		{Key: "base_url", Label: "Jira URL", Type: "string", Required: true, Destination: true, Placeholder: "https://example.atlassian.net"},
 		{Key: "email", Label: "Account email", Type: "string", Help: "Jira Cloud: the account the API token belongs to. Leave empty for Jira Data Center, where the token is a personal access token."},
 		{Key: "api_token", Label: "API token", Type: "string", Secret: true, Required: true},
 		{Key: "project_key", Label: "Project key", Type: "string", Required: true, Placeholder: "OPS"},

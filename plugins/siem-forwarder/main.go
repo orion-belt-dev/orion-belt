@@ -159,6 +159,7 @@ func (f *Forwarder) ConfigSchema() []plugin.ConfigField {
 			Label:       "Endpoint URL",
 			Type:        "string",
 			Secret:      true,
+			Destination: true,
 			Required:    true,
 			Placeholder: "https://splunk.example.com:8088/services/collector/event",
 			Help:        "Splunk HEC: the /services/collector/event endpoint. JSON: any URL that accepts a POSTed JSON array of events.",

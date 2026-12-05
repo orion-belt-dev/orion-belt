@@ -306,6 +306,7 @@ type PluginConfigField struct {
 	Label       string              `json:"label"`
 	Type        string              `json:"type"`
 	Secret      bool                `json:"secret,omitempty"`
+	Destination bool                `json:"destination,omitempty"`
 	Required    bool                `json:"required,omitempty"`
 	Placeholder string              `json:"placeholder,omitempty"`
 	Help        string              `json:"help,omitempty"`

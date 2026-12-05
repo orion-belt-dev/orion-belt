@@ -43,6 +43,45 @@ function seedFromSchema(fields: PluginConfigField[], current: Record<string, unk
   return out;
 }
 
+type Obj = Record<string, unknown>;
+const sub = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
+
+/**
+ * Mirrors the server's rule: a destination moved when its host changes, or it goes from https to http. A path change
+ * does not count. A secret destination only shows a masked value, so its old host is unknown here; the server checks
+ * it and its error names the fields to enter again.
+ */
+function endpointMoved(oldV: string, newV: string): boolean {
+  try {
+    const o = new URL(oldV.trim());
+    const n = new URL(newV.trim());
+    if (o.host && n.host) {
+      return o.host.toLowerCase() !== n.host.toLowerCase() || (o.protocol === "https:" && n.protocol !== "https:");
+    }
+  } catch {
+    // not URLs (an SMTP host): compare whole values
+  }
+  return oldV.trim().toLowerCase() !== newV.trim().toLowerCase();
+}
+
+function destinationMoved(fields: PluginConfigField[], values: Obj, original: Obj): boolean {
+  return fields.some((f) => {
+    if (f.type === "object") return destinationMoved(f.fields || [], sub(values[f.key]), sub(original[f.key]));
+    const was = original[f.key];
+    const now = values[f.key];
+    return Boolean(f.destination) && !f.secret && typeof was === "string" && was !== "" && typeof now === "string" && now !== was && endpointMoved(was, now);
+  });
+}
+
+/** Secret fields still showing the stored value's masked placeholder. */
+function untouchedSecrets(fields: PluginConfigField[], values: Obj, original: Obj, path: string[] = []): string[] {
+  return fields.flatMap((f) => {
+    if (f.type === "object") return untouchedSecrets(f.fields || [], sub(values[f.key]), sub(original[f.key]), [...path, f.label]);
+    const was = original[f.key];
+    return f.secret && !f.destination && typeof was === "string" && was !== "" && values[f.key] === was ? [[...path, f.label].join(" / ")] : [];
+  });
+}
+
 /** True if every required leaf field (recursively) has a non-empty value. */
 function findMissingRequired(fields: PluginConfigField[], values: Record<string, unknown>, path: string[] = []): string[] {
   const missing: string[] = [];
@@ -114,11 +153,15 @@ function SchemaFieldInput({
 function SchemaGroup({
   fields,
   values,
+  original,
+  moved,
   onFieldChange,
   depth = 0,
 }: {
   fields: PluginConfigField[];
   values: Record<string, unknown>;
+  original: Obj;
+  moved: boolean;
   onFieldChange: (key: string, value: unknown) => void;
   depth?: number;
 }) {
@@ -128,7 +171,7 @@ function SchemaGroup({
         const v = values[f.key];
 
         if (f.type === "object") {
-          const sub = (v && typeof v === "object" ? (v as Record<string, unknown>) : {}) as Record<string, unknown>;
+          const subValues = sub(v);
           return (
             <div
               key={f.key}
@@ -149,9 +192,11 @@ function SchemaGroup({
               ) : null}
               <SchemaGroup
                 fields={f.fields || []}
-                values={sub}
+                values={subValues}
+                original={sub(original[f.key])}
+                moved={moved}
                 onFieldChange={(childKey, childValue) => {
-                  onFieldChange(f.key, { ...sub, [childKey]: childValue });
+                  onFieldChange(f.key, { ...subValues, [childKey]: childValue });
                 }}
                 depth={depth + 1}
               />
@@ -159,6 +204,8 @@ function SchemaGroup({
           );
         }
 
+        const was = original[f.key];
+        const reenter = moved && f.secret && !f.destination && typeof was === "string" && was !== "" && v === was;
         return (
           <div key={f.key}>
             {f.type !== "bool" ? (
@@ -174,6 +221,12 @@ function SchemaGroup({
               </label>
             ) : null}
             <SchemaFieldInput field={f} value={v} onChange={(nv) => onFieldChange(f.key, nv)} />
+            {reenter ? (
+              <p style={{ color: "var(--warn-text)", fontSize: ".78rem", margin: ".25rem 0 0" }}>
+                Enter this again: the destination moved to another host, and the stored value is only sent where it was
+                entered for.
+              </p>
+            ) : null}
             {f.help ? (
               <p className="muted" style={{ fontSize: ".78rem", margin: ".25rem 0 0" }}>
                 {f.help}
@@ -241,6 +294,12 @@ function PluginCard({ plugin }: { plugin: PluginInfo }) {
       const missing = findMissingRequired(plugin.schema!, formValues);
       if (missing.length) {
         setValidationError(`Required: ${missing.join(", ")}`);
+        return;
+      }
+      const original = plugin.config || {};
+      const stale = destinationMoved(plugin.schema!, formValues, original) ? untouchedSecrets(plugin.schema!, formValues, original) : [];
+      if (stale.length) {
+        setValidationError(`The destination moved to another host. Enter again: ${stale.join(", ")}`);
         return;
       }
       config = formValues;
@@ -318,7 +377,13 @@ function PluginCard({ plugin }: { plugin: PluginInfo }) {
           </p>
 
           {hasSchema ? (
-            <SchemaGroup fields={plugin.schema!} values={formValues} onFieldChange={(k, v) => setFormValues((prev) => setPath(prev, [k], v))} />
+            <SchemaGroup
+              fields={plugin.schema!}
+              values={formValues}
+              original={plugin.config || {}}
+              moved={destinationMoved(plugin.schema!, formValues, plugin.config || {})}
+              onFieldChange={(k, v) => setFormValues((prev) => setPath(prev, [k], v))}
+            />
           ) : (
             <>
               <label className="field" htmlFor="plugins-config-json">Config (JSON)</label>

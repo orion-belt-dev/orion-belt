@@ -102,6 +102,7 @@ func (p *MyPlugin) Version() string { return p.version }
 func (p *MyPlugin) ConfigSchema() []plugin.ConfigField {
     return []plugin.ConfigField{
         {Key: "setting1", Label: "Setting one", Type: "string", Required: true},
+        {Key: "endpoint", Label: "Endpoint URL", Type: "string", Destination: true},
         {Key: "setting2", Label: "Setting two", Type: "int"},
         {Key: "api_token", Label: "API token", Type: "string", Secret: true},
     }
@@ -139,6 +140,15 @@ process (e.g. `xoxb****9f2c`) — see `plugin.MaskSecretValue` — and the admin
 API safely reconciles an unchanged masked value back to the real secret on
 save, so the UI never has to force a full retype of every credential just to
 change one field.
+
+Mark the field that decides where those secrets go `Destination: true`: an
+endpoint URL or a host. When a save moves it to another host, or from
+`https` to `http`, a masked secret is not carried over: the API answers
+`400` with the keys to enter again in `reenter`, and the console flags them
+as soon as the host is edited. A path change on the same host keeps them.
+Without this, anyone allowed to edit the plugin could point it at their own
+server and receive the stored credentials. The audit entry
+`plugin.configure` lists the names of the changed keys, never their values.
 
 ### Step 3: Register it
 
@@ -413,7 +423,8 @@ startup, or hit `GET /api/v1/admin/plugins` to see its live state.
 
 1. **Validate all inputs** from config and hooks.
 2. **Mark credentials `Secret: true`** in `ConfigSchema()` so they're redacted
-   in API responses and the UI.
+   in API responses and the UI, and the field they are sent to
+   `Destination: true` so they stay tied to it.
 3. **Sanitize data** before using in external systems.
 4. **Verify inbound webhook callers** yourself if implementing `HTTPPlugin` —
    the mount point is intentionally unauthenticated at the HTTP layer (chat

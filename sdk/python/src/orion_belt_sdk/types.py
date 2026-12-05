@@ -524,6 +524,7 @@ class PluginConfigField(TypedDict, total=False):
     label: str
     type: str
     secret: bool
+    destination: bool
     required: bool
     placeholder: str
     help: str

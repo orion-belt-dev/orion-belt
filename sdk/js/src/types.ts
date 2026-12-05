@@ -512,6 +512,7 @@ export type PluginConfigField = {
   label?: string;
   type?: string;
   secret?: boolean;
+  destination?: boolean;
   required?: boolean;
   placeholder?: string;
   help?: string;

@@ -53,6 +53,7 @@ func (p *ChatOpsPlugin) ConfigSchema() []plugin.ConfigField {
 			Label:       "Orion Belt API base URL",
 			Type:        "string",
 			Required:    true,
+			Destination: true,
 			Placeholder: "http://127.0.0.1:8080",
 			Help:        "Used to call back into this server's own approve/reject API.",
 		},

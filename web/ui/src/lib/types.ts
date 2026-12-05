@@ -218,6 +218,7 @@ export type PluginConfigField = {
   label: string;
   type: "string" | "bool" | "int" | "object";
   secret?: boolean;
+  destination?: boolean; // decides where secrets are sent; a new host needs them entered again
   required?: boolean;
   placeholder?: string;
   help?: string;
