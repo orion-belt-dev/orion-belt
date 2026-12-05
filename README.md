@@ -28,13 +28,14 @@ Orion Belt is a self-hosted access gateway for SSH, RDP, VNC and Kubernetes, wit
 
 ## Orion Belt in Action
 
-<a href="https://www.youtube.com/watch?v=rHSyqosSHcE"><img src="assets/orion-belt-demo-poster.jpg" alt="Orion Belt web console demo: watch the three-minute video on YouTube" width="100%"></a>
+https://github.com/user-attachments/assets/43c501d0-d1fd-4580-99d0-f72763c0799b
 
 A three-minute tour of the web console, without sound. An engineer asks for the
 payments database with a reason and an admin approves it for 30 minutes. Then a
 browser shell, a live and a recorded session, file transfer, a new host with
 remote desktop, a Kubernetes cluster, bulk grants, the audit log and compliance
-reports. The people and machines are made up.
+reports. The people and machines are made up. The recording is
+[assets/orion-belt-demo.mp4](assets/orion-belt-demo.mp4).
 
 ## Try Orion Belt in 10 minutes
 
