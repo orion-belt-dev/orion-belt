@@ -104,6 +104,12 @@ func newOIDCLogin(cfg common.OIDCConfig) (*oidcLogin, error) {
 	if len(cfg.Scopes) == 0 {
 		cfg.Scopes = []string{"profile", "email"}
 	}
+	if cfg.GroupsClaim = strings.TrimSpace(cfg.GroupsClaim); cfg.GroupsClaim == "" {
+		cfg.GroupsClaim = "groups"
+	}
+	if err := normalizeProvision(&cfg.Provision); err != nil {
+		return nil, err
+	}
 	return &oidcLogin{
 		cfg:     cfg,
 		secure:  redirect.Scheme == "https",
@@ -357,15 +363,33 @@ func (s *APIServer) oidcCallback(c *gin.Context) {
 		return
 	}
 	meta["username"] = username
+	_, hasGroups := claims[s.oidc.cfg.GroupsClaim]
+	groups := common.IdPGroupsFromClaim(claims[s.oidc.cfg.GroupsClaim])
 	user, err := s.store.GetUserByUsername(c.Request.Context(), username)
 	if errors.Is(err, database.ErrNotFound) {
-		meta["reason"] = "no_account"
-		s.recordAuditAs(c, "", "auth.login.oidc.denied", "oidc", meta)
-		ssoRedirect(c, ssoErrNoAccount)
-		return
+		var refusal string
+		if user, refusal = s.provisionOIDCUser(c, username, claims, groups, meta); refusal != "" {
+			ssoRedirect(c, refusal)
+			return
+		}
+		err = nil
 	}
 	if err != nil {
 		s.logger.Error("OIDC user lookup failed: %v", err)
+		ssoRedirect(c, ssoErrUnavailable)
+		return
+	}
+	mappings, err := s.store.ListIdPGroupMappings(c.Request.Context())
+	if err == nil {
+		if !hasGroups && len(mappings) > 0 {
+			s.logger.Warn("OIDC ID token for %s has no %q claim; group mappings treat it as no groups", username, s.oidc.cfg.GroupsClaim)
+		}
+		err = s.syncIdPUser(c, user.ID, user, groups, mappings, map[string]interface{}{"trigger": "auth.login.oidc"})
+	}
+	if err != nil {
+		// Signing in with access the provider may have taken away is worse
+		// than not signing in.
+		s.logger.Error("OIDC group sync for %s failed: %v", username, err)
 		ssoRedirect(c, ssoErrUnavailable)
 		return
 	}

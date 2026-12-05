@@ -44,6 +44,9 @@ type APIServer struct {
 	recorder        *recording.Recorder
 	webAuthn        *webauthn.WebAuthn
 	oidc            *oidcLogin
+	// idpMu serializes group syncs, so a sign-in and a mapping change
+	// cannot both create the same grant.
+	idpMu sync.Mutex
 	// webAuthnConfigErr is set when auth.webauthn.enabled was true but
 	// library init failed (bad rp_id / origins). Surfaced as an in-app
 	// notification so admins see it when they open the console.
@@ -337,6 +340,10 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		admin.POST("/capability-definitions", s.createCapabilityDefinition)
 		admin.PUT("/capability-definitions/:id", s.updateCapabilityDefinition)
 		admin.DELETE("/capability-definitions/:id", s.archiveCapabilityDefinition)
+		admin.GET("/idp-group-mappings", s.listIdPGroupMappings)
+		admin.POST("/idp-group-mappings", s.createIdPGroupMapping)
+		admin.PUT("/idp-group-mappings/:id", s.updateIdPGroupMapping)
+		admin.DELETE("/idp-group-mappings/:id", s.deleteIdPGroupMapping)
 		admin.GET("/notifications/policy", s.getNotificationPolicy)
 		admin.PUT("/notifications/policy", s.putNotificationPolicy)
 

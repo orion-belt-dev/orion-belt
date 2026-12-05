@@ -307,6 +307,7 @@ func (s *PostgresStore) Migrate(ctx context.Context) error {
 		`CREATE INDEX IF NOT EXISTS idx_permission_history_granted_at ON permission_history(granted_at)`,
 	}
 	migrations = append(migrations, capabilityMigrations...)
+	migrations = append(migrations, idpMigrations...)
 
 	for _, migration := range migrations {
 		if _, err := s.db.ExecContext(ctx, migration); err != nil {

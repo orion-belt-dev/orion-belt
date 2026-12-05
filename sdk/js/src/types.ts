@@ -258,6 +258,32 @@ export type CapabilityDefinition = {
   updated_by?: string;
 };
 
+export type IdPGrant = {
+  /** Exactly one of machine_id and machine_tags is set. */
+  machine_id?: string;
+  machine_tags?: Record<string, string>;
+  access_type: string;
+  remote_users?: string[];
+};
+
+export type IdPGroupMappingInput = {
+  /** Group name as the provider's groups claim lists it. */
+  group: string;
+  /** Set role, grant, or both. */
+  role?: string;
+  grant?: IdPGrant;
+};
+
+export type IdPGroupMapping = {
+  id: string;
+  group: string;
+  role?: string;
+  grant?: IdPGrant;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type CapabilityVersion = {
   definition_id: string;
   version: number;

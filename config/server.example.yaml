@@ -37,7 +37,8 @@ auth:
     origins:
       - "https://orion.example.com"
   # Single sign-on to the web console (docs/SETUP.md#single-sign-on-oidc).
-  # Provider logins map to existing users by username; none are created.
+  # Provider logins map to users by username. Without provision.enabled no
+  # user is created; group mappings are managed under Settings > Single sign-on.
   oidc:
     enabled: false
     issuer: "https://example.okta.com/oauth2/default"
@@ -47,6 +48,13 @@ auth:
     display_name: "SSO"
     # username_claim: "preferred_username"
     # require_amr: [mfa]
+    # scopes: [profile, email, groups]
+    # groups_claim: "groups"
+    # provision:
+    #   enabled: true
+    #   allowed_domains: [example.com]
+    #   allowed_groups: [orion-users]
+    #   denied_groups: [contractors-suspended]
   openfga:
     enabled: false
     api_url: "http://localhost:8081"

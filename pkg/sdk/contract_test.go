@@ -184,6 +184,14 @@ func endpoints() []endpoint {
 			return ignore(c.UpdateCapabilityDefinition(ctx, "c1", CapabilityDefinitionInput{Name: "Read logs", Version: 3}))
 		}, "PUT", "/api/v1/admin/capability-definitions/c1", false, `"version":3`, `{}`},
 		{"ArchiveCapabilityDefinition", func(ctx context.Context, c *Client) error { return ignore(c.ArchiveCapabilityDefinition(ctx, "c1")) }, "DELETE", "/api/v1/admin/capability-definitions/c1", false, "", `{}`},
+		{"ListIdPGroupMappings", func(ctx context.Context, c *Client) error { return ignore(c.ListIdPGroupMappings(ctx)) }, "GET", "/api/v1/admin/idp-group-mappings", false, "", `null`},
+		{"CreateIdPGroupMapping", func(ctx context.Context, c *Client) error {
+			return ignore(c.CreateIdPGroupMapping(ctx, IdPGroupMappingInput{Group: "dba", Role: "operator"}))
+		}, "POST", "/api/v1/admin/idp-group-mappings", false, `"group":"dba"`, `{}`},
+		{"UpdateIdPGroupMapping", func(ctx context.Context, c *Client) error {
+			return ignore(c.UpdateIdPGroupMapping(ctx, "m1", IdPGroupMappingInput{Group: "dba", Grant: &IdPGrant{MachineID: "x", AccessType: "rdp"}}))
+		}, "PUT", "/api/v1/admin/idp-group-mappings/m1", false, `"access_type":"rdp"`, `{}`},
+		{"DeleteIdPGroupMapping", func(ctx context.Context, c *Client) error { return c.DeleteIdPGroupMapping(ctx, "m1") }, "DELETE", "/api/v1/admin/idp-group-mappings/m1", false, "", ``},
 		{"ListAnomalies", func(ctx context.Context, c *Client) error { return ignore(c.ListAnomalies(ctx, 5, "u1")) }, "GET", "/api/v1/anomalies?limit=5&user_id=u1", false, "", `[]`},
 		{"ExplainAccess", func(ctx context.Context, c *Client) error {
 			return ignore(c.ExplainAccess(ctx, "web-01", "root", "", "bob"))

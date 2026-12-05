@@ -482,6 +482,42 @@ func TestGrantPermission_Failures(t *testing.T) {
 	})
 }
 
+func TestCreateGrant(t *testing.T) {
+	ctx := context.Background()
+	svc, store, logs := newService(t)
+	authz := &recordingAuthorizer{}
+	svc.SetAuthorizer(authz)
+
+	// Unlike GrantPermission, a second grant for the same pair is a new row
+	// with the ID the caller chose.
+	for i := 0; i < 2; i++ {
+		p := common.NewPermission("u", "m", "ssh", []string{"deploy"}, "", nil)
+		if err := svc.CreateGrant(ctx, p); err != nil {
+			t.Fatalf("CreateGrant: %v", err)
+		}
+		if store.perms[p.ID] == nil {
+			t.Fatalf("grant %s not stored under its ID", p.ID)
+		}
+	}
+	if len(store.perms) != 2 || len(authz.writes) != 2 {
+		t.Fatalf("perms=%d tuple writes=%d, want 2 and 2", len(store.perms), len(authz.writes))
+	}
+
+	store.fail["CreatePermission"] = errDB
+	if err := svc.CreateGrant(ctx, common.NewPermission("u", "m", "ssh", nil, "", nil)); !errors.Is(err, errDB) {
+		t.Errorf("CreateGrant = %v, want the store error", err)
+	}
+	delete(store.fail, "CreatePermission")
+
+	svc.SetAuthorizer(&recordingAuthorizer{writeErr: errDB})
+	if err := svc.CreateGrant(ctx, common.NewPermission("u", "m", "rdp", nil, "", nil)); err != nil {
+		t.Fatalf("CreateGrant with a failing tuple write = %v, want success", err)
+	}
+	if !strings.Contains(logs.String(), "Failed to write OpenFGA tuple") {
+		t.Errorf("log = %q, want the tuple failure", logs.String())
+	}
+}
+
 func TestUserKeyMatches(t *testing.T) {
 	ctx := context.Background()
 	svc, store, logs := newService(t)

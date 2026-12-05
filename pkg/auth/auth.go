@@ -291,6 +291,23 @@ func (a *AuthService) GrantPermission(ctx context.Context, userID, machineID, ac
 	return nil
 }
 
+// CreateGrant stores a new grant as given, without GrantPermission's merge
+// into an existing grant for the same user, machine and type, so the
+// caller knows the grant's ID.
+func (a *AuthService) CreateGrant(ctx context.Context, permission *common.Permission) error {
+	if err := a.store.CreatePermission(ctx, permission); err != nil {
+		return fmt.Errorf("failed to create permission: %w", err)
+	}
+	if a.authorizer != nil {
+		if err := a.authorizer.WriteGrant(ctx, permission.UserID, permission.MachineID, permission.AccessType); err != nil {
+			a.logger.Warn("Failed to write OpenFGA tuple: %v", err)
+		}
+	}
+	a.logger.Info("Permission granted: user=%s, machine=%s, type=%s, remote_users=%v",
+		permission.UserID, permission.MachineID, permission.AccessType, permission.RemoteUsers)
+	return nil
+}
+
 // RevokePermission revokes a user's permission
 func (a *AuthService) RevokePermission(ctx context.Context, permissionID string) error {
 	perm, err := a.store.GetPermission(ctx, permissionID)

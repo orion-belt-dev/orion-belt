@@ -497,6 +497,45 @@ func (c *Client) ArchiveCapabilityDefinition(ctx context.Context, id string) (*C
 	return &out, nil
 }
 
+// ListIdPGroupMappings returns the identity-provider group mappings.
+// Admins and operators.
+func (c *Client) ListIdPGroupMappings(ctx context.Context) ([]IdPGroupMapping, error) {
+	var out []IdPGroupMapping
+	if err := c.Do(ctx, http.MethodGet, "/admin/idp-group-mappings", nil, &out); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = []IdPGroupMapping{}
+	}
+	return out, nil
+}
+
+// CreateIdPGroupMapping adds a mapping and applies it to every user who has
+// signed in through the provider. Admin-only.
+func (c *Client) CreateIdPGroupMapping(ctx context.Context, in IdPGroupMappingInput) (*IdPGroupMapping, error) {
+	var out IdPGroupMapping
+	if err := c.Do(ctx, http.MethodPost, "/admin/idp-group-mappings", in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UpdateIdPGroupMapping replaces a mapping and applies the change.
+// Admin-only.
+func (c *Client) UpdateIdPGroupMapping(ctx context.Context, id string, in IdPGroupMappingInput) (*IdPGroupMapping, error) {
+	var out IdPGroupMapping
+	if err := c.Do(ctx, http.MethodPut, "/admin/idp-group-mappings/"+url.PathEscape(id), in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DeleteIdPGroupMapping removes the access a mapping gave, then the
+// mapping. Admin-only.
+func (c *Client) DeleteIdPGroupMapping(ctx context.Context, id string) error {
+	return c.Do(ctx, http.MethodDelete, "/admin/idp-group-mappings/"+url.PathEscape(id), nil, nil)
+}
+
 // ListNotificationTemplates returns the copy for every templatable event,
 // each with its built-in default and supported placeholders. Admin-only.
 func (c *Client) ListNotificationTemplates(ctx context.Context) ([]NotificationTemplateEntry, error) {

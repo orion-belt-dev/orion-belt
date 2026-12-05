@@ -152,6 +152,12 @@ var Coverage = map[string]Cover{
 	"PUT /api/v1/admin/capability-definitions/:id":             {Command: "oadmin capabilities update"},
 	"DELETE /api/v1/admin/capability-definitions/:id":          {Command: "oadmin capabilities archive"},
 
+	// --- Identity-provider group mappings ------------------------------------
+	"GET /api/v1/admin/idp-group-mappings":        {Command: "oadmin idp-mappings list"},
+	"POST /api/v1/admin/idp-group-mappings":       {Command: "oadmin idp-mappings create"},
+	"PUT /api/v1/admin/idp-group-mappings/:id":    {Command: "oadmin idp-mappings update"},
+	"DELETE /api/v1/admin/idp-group-mappings/:id": {Command: "oadmin idp-mappings delete"},
+
 	// --- Notifications -----------------------------------------------------
 	"GET /api/v1/notifications":                           {Command: "osh notifications list"},
 	"GET /api/v1/notifications/unread-count":              {Command: "osh notifications list", Note: "the unread count is printed in the list summary"},

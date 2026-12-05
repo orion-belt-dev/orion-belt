@@ -44,6 +44,8 @@ from .types import (
     FileUploadResponse,
     GatewayInfo,
     GrantPermissionRequest,
+    IdPGroupMapping,
+    IdPGroupMappingInput,
     IssuedCert,
     JWTLoginResult,
     KubeReconcileResult,
@@ -640,6 +642,22 @@ class OrionBeltClient:
     def archive_capability_definition(self, definition_id: str) -> CapabilityDefinition:
         """Hides a definition from new use; its versions stay readable."""
         return cast(CapabilityDefinition, self.request("DELETE", f"/admin/capability-definitions/{_seg(definition_id)}"))
+
+    def list_idp_group_mappings(self) -> list[IdPGroupMapping]:
+        """Returns the identity-provider group mappings (admins and operators)."""
+        return self._list("/admin/idp-group-mappings")
+
+    def create_idp_group_mapping(self, mapping: IdPGroupMappingInput) -> IdPGroupMapping:
+        """Adds a mapping and applies it to every user who signed in through the provider (admins)."""
+        return cast(IdPGroupMapping, self.request("POST", "/admin/idp-group-mappings", mapping))
+
+    def update_idp_group_mapping(self, mapping_id: str, mapping: IdPGroupMappingInput) -> IdPGroupMapping:
+        """Replaces a mapping and applies the change (admins)."""
+        return cast(IdPGroupMapping, self.request("PUT", f"/admin/idp-group-mappings/{_seg(mapping_id)}", mapping))
+
+    def delete_idp_group_mapping(self, mapping_id: str) -> None:
+        """Removes the access a mapping gave, then the mapping (admins)."""
+        self.request("DELETE", f"/admin/idp-group-mappings/{_seg(mapping_id)}")
 
     # Sessions, audit, reporting
 

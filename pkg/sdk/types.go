@@ -140,6 +140,21 @@ type CapabilityDefinitionInput struct {
 	Version       int                `json:"version,omitempty"`
 }
 
+// IdPGroupMapping turns membership of an identity-provider group into a
+// role, a machine grant, or both.
+type IdPGroupMapping = common.IdPGroupMapping
+
+// IdPGrant is the machine access an IdP group mapping gives.
+type IdPGrant = common.IdPGrant
+
+// IdPGroupMappingInput creates or replaces an IdP group mapping. Set Role,
+// Grant, or both.
+type IdPGroupMappingInput struct {
+	Group string    `json:"group"`
+	Role  string    `json:"role,omitempty"`
+	Grant *IdPGrant `json:"grant,omitempty"`
+}
+
 // RiskDecision is how the risk policy routed one request.
 type RiskDecision = common.RiskDecision
 
