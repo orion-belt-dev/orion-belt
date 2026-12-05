@@ -1,6 +1,6 @@
 {
   "name": "@orion-belt/sdk",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "TypeScript client for the Orion Belt API",
   "license": "AGPL-3.0-only",
   "author": "Orion Belt Maintainers",
