@@ -201,10 +201,23 @@ jobs:
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-latest') || fromJSON(vars.GH_RUNS_ON || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Nearly all of this job's time goes into compiling the standard library
+      # and the dependencies for each cross target. setup-go's cache is shared
+      # with the other Go jobs, which only build for linux/amd64, and is never
+      # saved again once it exists, so it never holds those objects. This job
+      # keeps its own cache instead, keyed on go.sum: between runs only this
+      # repository's packages are recompiled.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-cross-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: go-build-cross-${{ runner.os }}-
       - name: Build
         run: make build
       # The release (.goreleaser.yaml) builds the server and agent for nine
