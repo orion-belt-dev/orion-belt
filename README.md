@@ -26,18 +26,6 @@ Orion Belt is a self-hosted access gateway for SSH, RDP, VNC and Kubernetes, wit
 
 > Version 1.6.0 is the current release. Orion Belt is free and open source under the [GNU AGPL v3.0](LICENSE). See [orion-belt.dev](https://orion-belt.dev) for details.
 
-## Why Orion Belt
-
-- Self-hosted, with no SaaS dependency.
-- SSH, SCP, RDP, VNC and just-in-time Kubernetes access through the same agent tunnel.
-- Agents connect out over reverse SSH, so target hosts need no inbound firewall rules.
-- Every session is recorded and can be watched live.
-- Just-in-time access with approvals from the console, the API, or chat (ChatOps).
-- MFA with TOTP and WebAuthn.
-- ReBAC authorization, optionally backed by OpenFGA.
-- Optional SSH certificate authority.
-- Linux packages for deb, rpm and apk distributions.
-
 ## Orion Belt in Action
 
 <a href="https://www.youtube.com/watch?v=rHSyqosSHcE"><img src="assets/orion-belt-demo-poster.jpg" alt="Orion Belt web console demo: watch the three-minute video on YouTube" width="100%"></a>
@@ -73,18 +61,41 @@ Stop everything with `./scripts/docker-quickstart.sh --down`.
 For the full walkthrough, including an agent on a real machine, see
 [Try Orion Belt in 10 minutes](docs/TRY_IN_10_MINUTES.md).
 
-## Orion Belt vs alternatives
+## Why Orion Belt
 
-| | Orion Belt | Teleport | Boundary | Traditional bastion |
-| --- | --- | --- | --- | --- |
-| Scope | PAM / bastion for SSH, RDP/VNC and Kubernetes | Broad zero-trust platform | Credential brokering / sessions | Jump host |
-| Deploy | Self-hosted, Linux-first | Self-hosted or cloud | Self-hosted or HCP | DIY |
-| Target reach | Agents dial out (no inbound on hosts) | Node agents / reverse tunnels | Workers / proxies | Inbound to bastion, often to hosts too |
-| Session recording | Yes, with live watch | Yes | Yes (with workers) | Usually custom or none |
-| JIT approvals | Built in, with ChatOps | Yes | Via workflows / IdP | Rarely |
-| Weight | Single gateway binary plus PostgreSQL | Large platform | Identity-centric | Minimal features |
+- Self-hosted, with no SaaS dependency and no phone-home.
+- SSH, SCP, RDP, VNC and just-in-time Kubernetes access through the same agent tunnel.
+- Agents connect out over reverse SSH, so target hosts need no inbound firewall rules.
+- SSH and web terminal sessions are recorded and can be watched live.
+- Just-in-time access with approvals from the console, the API, or chat (ChatOps), optionally tied to a change ticket.
+- MFA with TOTP and WebAuthn. After 1.6.0, single sign-on for the console through OpenID Connect.
+- ReBAC authorization, optionally backed by OpenFGA.
+- Events to your SIEM: Splunk HEC or any endpoint that takes JSON (after 1.6.0).
+- Linux packages for deb, rpm, apk and pacman distributions, clients for macOS, Windows and the BSDs.
 
-Orion Belt fits teams that want to run their own access management for servers, desktops and clusters without exposing SSH, RDP or the Kubernetes API on every host or operating a platform the size of Teleport.
+## How it compares
+
+Most people who look at Orion Belt are also looking at Teleport or Warpgate. Both are good tools. This is how they differ in the ways that usually decide it:
+
+| | Orion Belt | Teleport Community Edition | Warpgate |
+| --- | --- | --- | --- |
+| License | AGPL-3.0, source and binaries | Source AGPL-3.0; binaries free only for organisations under 100 employees and under $10M revenue (since v16) | Apache-2.0 |
+| Reaching targets | Agents dial out to the gateway; targets open no ports | Agents can join through a reverse tunnel to the proxy | The bastion connects to each target, so it must reach them on the network |
+| Protocols | SSH, SCP, RDP, VNC, Kubernetes | SSH, Kubernetes, databases, web apps, Windows desktops | SSH, HTTPS, Kubernetes, MySQL, PostgreSQL, RDP, VNC |
+| Session recording | SSH and web terminal, live and replay; RDP and VNC audited but not recorded | Yes | Yes, live and replay |
+| Access requests | Built in: console, CLI, API and chat, with risk-based auto-approve and change tickets | Role requests from the CLI, reviewed by an admin with `tctl`; full just-in-time access is Enterprise | Admin-issued tickets, user ticket requests, and optional approval of each connection |
+| Single sign-on | OIDC for the console (after 1.6.0) | GitHub only; OIDC and SAML are Enterprise | OIDC |
+| What you run | One Go binary and PostgreSQL | One binary with several services and a storage backend | One Rust binary with SQLite |
+
+Where Orion Belt falls short today, so you can decide before installing it:
+
+- **No database proxying.** MySQL and PostgreSQL access through the gateway is planned ([#34](https://github.com/orion-belt-dev/orion-belt/issues/34)); Teleport and Warpgate both have it.
+- **RDP and VNC are audited, not recorded.** The stream is encrypted end to end, so recording needs the gateway to terminate the protocol ([#32](https://github.com/orion-belt-dev/orion-belt/issues/32)).
+- **One gateway.** There is no high-availability mode yet ([#19](https://github.com/orion-belt-dev/orion-belt/issues/19)).
+- **No SAML or LDAP.** OIDC covers Okta, Entra ID, Keycloak and Google; SAML and directory sync are open issues ([#12](https://github.com/orion-belt-dev/orion-belt/issues/12), [#13](https://github.com/orion-belt-dev/orion-belt/issues/13)).
+- **A small project.** A handful of contributors, not a company with a support desk. The [security policy](SECURITY.md) says how reports are handled.
+
+Facts about other projects come from their own documentation: Teleport's [feature matrix](https://goteleport.com/docs/feature-matrix/) and [license FAQ](https://goteleport.com/docs/faq/), and Warpgate's [README](https://github.com/warp-tech/warpgate) and docs. If something here is out of date, please open an issue.
 
 ## Features
 
@@ -93,51 +104,68 @@ Orion Belt fits teams that want to run their own access management for servers, 
 - **Kubernetes:** approved grants become time-limited RoleBindings, used through `osh kube`; see [KUBERNETES.md](docs/KUBERNETES.md).
 - **Agents:** connect out over reverse SSH; targets need no inbound ports. Reload, drain and update them from the gateway ([AGENT_MANAGEMENT.md](docs/AGENT_MANAGEMENT.md)).
 - **Clients:** `osh`, `ocp` and `oadmin`, or standard OpenSSH (`user+machine@gateway`).
-- **Just-in-time access:** request, approve, and receive a time-limited grant from the console, the API, or Slack, Discord, Teams and Rocket.Chat.
+- **Just-in-time access:** request, approve, and receive a time-limited grant from the console, the API, or Slack, Discord, Teams and Rocket.Chat. Admins can require a change ticket on every request.
 - **Web console:** terminal, file browser, session playback and live watch, and management of users, machines and permissions.
+- **Single sign-on (after 1.6.0):** OpenID Connect for the console, with PKCE, logins matched to existing users and an optional second-factor check; see [SETUP.md](docs/SETUP.md#single-sign-on-oidc).
+- **Capability definitions (after 1.6.0):** named, versioned descriptions of what access is for ("restart payment service"), mapped to machines, logins and commands; see [CAPABILITIES.md](docs/CAPABILITIES.md).
 - **Usage dashboard:** access volume, approval latency and most-used targets over a rolling window.
 - **Compliance and risk:** SOC2, ISO 27001 and PCI reports (CSV/PDF/JSON), explain-access, risk-based auto-approve/escalate, anomaly flags; see [COMPLIANCE_REPORTS.md](docs/COMPLIANCE_REPORTS.md) and [RISK.md](docs/RISK.md).
-- **Plugins:** audit logging, email, webhook and Slack notifications, and ChatOps approvals, configured from the console.
+- **Plugins:** audit logging, email, webhook and Slack notifications, ChatOps approvals, and after 1.6.0 SIEM forwarding and Jira tickets, configured from the console; see [PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md).
 - **Operations:** Prometheus metrics, JSON logs, an OpenAPI specification, and GPG-signed deb/rpm plus RSA-signed apk repositories.
 
 ## Architecture
 
 ```mermaid
 flowchart TB
-  subgraph Clients
-    CLI["osh / ocp / oadmin"]
-    OpenSSH["OpenSSH ssh<br/>user+host@gw"]
-    UI["Web /ui<br/>terminal"]
+  subgraph People
+    direction LR
+    CLI["osh · ocp · oadmin"]
+    SSH["OpenSSH, Ansible<br/>user+host@gateway"]
+    WEB["Web console<br/>terminal · files · approvals"]
   end
 
-  GW["Gateway<br/>SSH :2222 · HTTP :8080"]
-  Rec["Session recording · ReBAC/OpenFGA · MFA · SSH CA"]
-  Agent["Target agent"]
+  subgraph GW["Gateway: one Go binary"]
+    direction LR
+    PROXY["SSH proxy :2222"]
+    API["HTTP API and console :8080"]
+    POLICY["ReBAC · MFA · risk policy"]
+    REC["Recorder"]
+    PLUG["Plugins"]
+  end
 
-  CLI --> GW
-  OpenSSH --> GW
-  UI --> GW
-  GW --> Rec
-  GW -->|"reverse SSH (agents dial out)"| Agent
+  subgraph Side[" "]
+    direction LR
+    PG[("PostgreSQL")]
+    FILES[("Recordings<br/>AES-GCM at rest")]
+    IDP["OIDC provider"]
+    OUT["Slack · Teams · email<br/>Splunk · Jira"]
+  end
+
+  subgraph Targets["Your network: no inbound ports"]
+    direction LR
+    HOST["Agent on a Linux host<br/>SSH · RDP · VNC"]
+    K8S["Agent in a cluster<br/>Kubernetes API"]
+  end
+
+  CLI --> PROXY
+  SSH --> PROXY
+  WEB --> API
+  API -. sign-in .-> IDP
+  PROXY --- POLICY
+  API --- POLICY
+  POLICY --> PG
+  PROXY --> REC
+  REC --> FILES
+  PLUG --> OUT
+  HOST -->|"reverse SSH, dialled out"| PROXY
+  K8S -->|"reverse SSH, dialled out"| PROXY
 ```
 
-Details: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Targets accept no inbound connections. Every session, whether SSH, a desktop or `kubectl`, rides an agent's outbound connection and passes the same grant check. An agent on a Linux host can also relay RDP to a Windows machine next to it. Details: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Install
 
-Signed packages live at **[pkgs.orion-belt.dev](https://pkgs.orion-belt.dev)**. The installer adds the apt / dnf / zypper / apk / pacman repo for your OS (or falls back to a verified release package). Docker remains the fastest lab path.
-
-### Docker (lab)
-
-```bash
-git clone https://github.com/orion-belt-dev/orion-belt.git
-cd orion-belt
-./scripts/docker-quickstart.sh
-```
-
-`--images` pulls GHCR; `--from-source` builds here. Full walkthrough: [Try in 10 minutes](docs/TRY_IN_10_MINUTES.md). Production Compose: `cp .env.prod.example .env.prod && make docker-prod-up` (TLS: [REVERSE_PROXY.md](docs/REVERSE_PROXY.md)).
-
-### One-liner (`install.sh`)
+The Docker quickstart above is the fastest way to try it. For a real install, signed packages live at **[pkgs.orion-belt.dev](https://pkgs.orion-belt.dev)**, and the installer adds the apt, dnf, zypper, apk or pacman repository for your system, or falls back to a verified release package:
 
 ```bash
 curl -fsSL https://pkgs.orion-belt.dev/install.sh | sh -s -- server   # gateway (Linux)
@@ -150,380 +178,26 @@ irm https://pkgs.orion-belt.dev/install.ps1 | iex                     # clients 
 scoop install https://pkgs.orion-belt.dev/scoop/orion-belt.json
 ```
 
-`install.sh --help` covers `--version`, `--method`, `--prefix`, and `--uninstall`.
+The gateway needs PostgreSQL. Set at least `database.connection_string` and `server.public_url` in `/etc/orion-belt/server.yaml`, start `orion-belt-server`, then run `orion-belt-server -c /etc/orion-belt/server.yaml setup` as the `orionbelt` user to create the first admin. The console is at `<public_url>/ui`.
 
-### Gateway — per OS (pkgs.orion-belt.dev)
+Agents are easiest to add from the console: **Add agent** generates an install script for the target's OS. Plain OpenSSH works as a client with no install at all: `ssh -p 2222 'alice+web-01@orion.example.com'`.
 
-Add the signed repo with the system package manager, install `orion-belt`, then configure and start. You need PostgreSQL reachable (or install it yourself). Set at least `database.connection_string` and `server.public_url` in `/etc/orion-belt/server.yaml`; the install generates `auth.jwt_secret`.
-
-<details>
-<summary><b>Debian / Ubuntu</b> (apt)</summary>
-
-```bash
-curl -fsSLo /usr/share/keyrings/orion-belt.gpg https://pkgs.orion-belt.dev/orion-belt.gpg
-echo 'deb [signed-by=/usr/share/keyrings/orion-belt.gpg] https://pkgs.orion-belt.dev stable main' \
-  | sudo tee /etc/apt/sources.list.d/orion-belt.list
-sudo apt update
-sudo apt install orion-belt
-
-sudoedit /etc/orion-belt/server.yaml
-# database.connection_string, server.public_url (auth.jwt_secret is generated)
-# (optional) server.public_ssh_host / public_ssh_port if agents dial a different host:port
-
-sudo systemctl enable --now orion-belt-server
-sudo -u orionbelt orion-belt-server -c /etc/orion-belt/server.yaml setup
-```
-
-</details>
-
-<details>
-<summary><b>RHEL / Rocky / AlmaLinux / CentOS</b> (dnf)</summary>
-
-```bash
-sudo curl -fsSLo /etc/yum.repos.d/orion-belt.repo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo dnf install orion-belt
-
-sudoedit /etc/orion-belt/server.yaml
-sudo systemctl enable --now orion-belt-server
-sudo -u orionbelt orion-belt-server -c /etc/orion-belt/server.yaml setup
-```
-
-</details>
-
-<details>
-<summary><b>Fedora</b> (dnf)</summary>
-
-```bash
-sudo curl -fsSLo /etc/yum.repos.d/orion-belt.repo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo dnf install orion-belt
-
-sudoedit /etc/orion-belt/server.yaml
-sudo systemctl enable --now orion-belt-server
-sudo -u orionbelt orion-belt-server -c /etc/orion-belt/server.yaml setup
-```
-
-</details>
-
-<details>
-<summary><b>Fedora Atomic: Silverblue, Kinoite, CoreOS</b> (rpm-ostree)</summary>
-
-```bash
-sudo curl -fsSLo /etc/yum.repos.d/orion-belt.repo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo rpm-ostree install orion-belt
-sudo systemctl reboot
-
-sudoedit /etc/orion-belt/server.yaml
-sudo systemctl enable --now orion-belt-server
-sudo -u orionbelt orion-belt-server -c /etc/orion-belt/server.yaml setup
-```
-
-The server creates its SSH host key on first start.
-
-</details>
-
-<details>
-<summary><b>openSUSE</b> (zypper)</summary>
-
-```bash
-sudo zypper addrepo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo zypper install orion-belt
-
-sudoedit /etc/orion-belt/server.yaml
-sudo systemctl enable --now orion-belt-server
-sudo -u orionbelt orion-belt-server -c /etc/orion-belt/server.yaml setup
-```
-
-</details>
-
-<details>
-<summary><b>Alpine</b> (apk, OpenRC)</summary>
-
-```bash
-sudo wget -O /etc/apk/keys/orion-belt.rsa.pub https://pkgs.orion-belt.dev/apk/orion-belt.rsa.pub
-echo 'https://pkgs.orion-belt.dev/apk' | sudo tee -a /etc/apk/repositories
-sudo apk update
-sudo apk add orion-belt
-
-sudoedit /etc/orion-belt/server.yaml
-sudo rc-update add orion-belt-server default
-sudo rc-service orion-belt-server start
-sudo -u orionbelt orion-belt-server -c /etc/orion-belt/server.yaml setup
-```
-
-If the apk repository index is not signed, `install.sh` installs from checksum-verified release files instead.
-
-</details>
-
-<details>
-<summary><b>Arch Linux</b> (pacman)</summary>
-
-```bash
-curl -fsSL https://pkgs.orion-belt.dev/orion-belt.asc | sudo pacman-key --add -
-sudo pacman-key --lsign-key F1E47F7B036D5202262E174F613B2217A8958DA9
-# add [orion-belt] with Server = https://pkgs.orion-belt.dev/archlinux/$arch to pacman.conf
-sudo pacman -Sy orion-belt
-
-sudoedit /etc/orion-belt/server.yaml
-sudo systemctl enable --now orion-belt-server
-sudo -u orionbelt orion-belt-server -c /etc/orion-belt/server.yaml setup
-```
-
-</details>
-
-Console: `<public_url>/ui`. Confirm: `curl -s http://127.0.0.1:8080/api/v1/version`. More: [SETUP.md](docs/SETUP.md), [PACKAGING.md](docs/PACKAGING.md).
-
-### Agent — enroll target hosts
-
-Agents dial **out** to the gateway on SSH port **2222** (no inbound hole on the target).
-
-**Recommended:** sign in as admin/operator → **Add agent** → pick OS → package base `https://pkgs.orion-belt.dev` → **Generate install script** → run as root on the target. The script installs the package, writes config + key, and starts the service. Treat it as a secret.
-
-**Manual** — add the same pkgs.orion-belt.dev repo as for the gateway (see above), then install and configure:
-
-<details>
-<summary><b>Debian / Ubuntu</b></summary>
-
-```bash
-# repo already added (orion-belt.list) — otherwise use the Gateway block above
-sudo apt update
-sudo apt install orion-belt-agent
-
-sudoedit /etc/orion-belt/agent.yaml
-# server.host: orion.example.com
-# server.port: 2222
-# agent.name: web-01
-# auth.key_file: /etc/orion-belt/agent_key
-
-sudo ssh-keygen -t ed25519 -f /etc/orion-belt/agent_key -N ""
-# Register agent_key.pub with the gateway (UI, oadmin, or POST /api/v1/public/register/agent)
-
-sudo systemctl enable --now orion-belt-agent
-```
-
-</details>
-
-<details>
-<summary><b>RHEL / Rocky / AlmaLinux / CentOS</b></summary>
-
-```bash
-sudo curl -fsSLo /etc/yum.repos.d/orion-belt.repo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo dnf install orion-belt-agent
-
-sudoedit /etc/orion-belt/agent.yaml
-# server.host / port 2222 / agent.name / auth.key_file as above
-
-sudo ssh-keygen -t ed25519 -f /etc/orion-belt/agent_key -N ""
-# Register agent_key.pub with the gateway
-
-sudo systemctl enable --now orion-belt-agent
-```
-
-</details>
-
-<details>
-<summary><b>Fedora</b></summary>
-
-```bash
-sudo curl -fsSLo /etc/yum.repos.d/orion-belt.repo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo dnf install orion-belt-agent
-
-sudoedit /etc/orion-belt/agent.yaml
-sudo ssh-keygen -t ed25519 -f /etc/orion-belt/agent_key -N ""
-# Register agent_key.pub with the gateway
-
-sudo systemctl enable --now orion-belt-agent
-```
-
-</details>
-
-<details>
-<summary><b>openSUSE</b></summary>
-
-```bash
-sudo zypper addrepo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo zypper install orion-belt-agent
-
-sudoedit /etc/orion-belt/agent.yaml
-sudo ssh-keygen -t ed25519 -f /etc/orion-belt/agent_key -N ""
-# Register agent_key.pub with the gateway
-
-sudo systemctl enable --now orion-belt-agent
-```
-
-</details>
-
-<details>
-<summary><b>Alpine</b></summary>
-
-```bash
-sudo wget -O /etc/apk/keys/orion-belt.rsa.pub https://pkgs.orion-belt.dev/apk/orion-belt.rsa.pub
-echo 'https://pkgs.orion-belt.dev/apk' | sudo tee -a /etc/apk/repositories
-sudo apk update
-sudo apk add orion-belt-agent
-
-sudoedit /etc/orion-belt/agent.yaml
-sudo ssh-keygen -t ed25519 -f /etc/orion-belt/agent_key -N ""
-# Register agent_key.pub with the gateway
-
-sudo rc-update add orion-belt-agent default
-sudo rc-service orion-belt-agent start
-```
-
-</details>
-
-<details>
-<summary><b>Arch Linux</b></summary>
-
-```bash
-# repo already configured (see Gateway Arch block), then:
-sudo pacman -Sy orion-belt-agent
-
-sudoedit /etc/orion-belt/agent.yaml
-sudo ssh-keygen -t ed25519 -f /etc/orion-belt/agent_key -N ""
-# Register agent_key.pub with the gateway
-
-sudo systemctl enable --now orion-belt-agent
-```
-
-</details>
-
-<details>
-<summary><b>install.sh</b> (any supported Linux)</summary>
-
-```bash
-curl -fsSL https://pkgs.orion-belt.dev/install.sh | sh -s -- agent
-# then edit /etc/orion-belt/agent.yaml, register the key, and start the service
-```
-
-</details>
-
-Connected agents appear under **Agents** / **Machines** in the console. Details: [SETUP.md — Add agents](docs/SETUP.md#3-add-agents).
-
-### Clients — `osh` / `ocp` / `oadmin`
-
-Plain OpenSSH works (`ssh -p 2222 user+machine@gateway`). The tools package adds console login, file copy, JIT requests and admin commands.
-
-<details>
-<summary><b>Debian / Ubuntu</b></summary>
-
-```bash
-curl -fsSLo /usr/share/keyrings/orion-belt.gpg https://pkgs.orion-belt.dev/orion-belt.gpg
-echo 'deb [signed-by=/usr/share/keyrings/orion-belt.gpg] https://pkgs.orion-belt.dev stable main' \
-  | sudo tee /etc/apt/sources.list.d/orion-belt.list
-sudo apt update
-sudo apt install orion-belt-tools
-```
-
-</details>
-
-<details>
-<summary><b>RHEL / Rocky / AlmaLinux / CentOS</b></summary>
-
-```bash
-sudo curl -fsSLo /etc/yum.repos.d/orion-belt.repo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo dnf install orion-belt-tools
-```
-
-</details>
-
-<details>
-<summary><b>Fedora</b></summary>
-
-```bash
-sudo curl -fsSLo /etc/yum.repos.d/orion-belt.repo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo dnf install orion-belt-tools
-```
-
-</details>
-
-<details>
-<summary><b>openSUSE</b></summary>
-
-```bash
-sudo zypper addrepo https://pkgs.orion-belt.dev/orion-belt.repo
-sudo zypper install orion-belt-tools
-```
-
-</details>
-
-<details>
-<summary><b>Alpine</b></summary>
-
-```bash
-sudo wget -O /etc/apk/keys/orion-belt.rsa.pub https://pkgs.orion-belt.dev/apk/orion-belt.rsa.pub
-echo 'https://pkgs.orion-belt.dev/apk' | sudo tee -a /etc/apk/repositories
-sudo apk update
-sudo apk add orion-belt-tools
-```
-
-</details>
-
-<details>
-<summary><b>Arch Linux</b></summary>
-
-```bash
-# after the Gateway Arch repo setup:
-sudo pacman -Sy orion-belt-tools
-```
-
-</details>
-
-<details>
-<summary><b>macOS / BSD / other</b> (`install.sh`)</summary>
-
-```bash
-curl -fsSL https://pkgs.orion-belt.dev/install.sh | sh
-# installs osh, ocp, oadmin under /usr/local by default (--prefix to change)
-```
-
-</details>
-
-<details>
-<summary><b>Windows</b></summary>
-
-```powershell
-irm https://pkgs.orion-belt.dev/install.ps1 | iex
-# or: scoop install https://pkgs.orion-belt.dev/scoop/orion-belt.json
-```
-
-</details>
-
-First run writes `~/.orion-belt/client.yaml` (or pass `-c`). Examples (gateway `orion.example.com`, machine `web-01`, user `alice`):
-
-```bash
-osh login                          # browser sign-in via SSH key
-osh --list
-osh alice@web-01                   # recorded shell through the gateway
-ocp ./file web-01:/tmp/file
-oadmin requests list
-
-# Plain OpenSSH (no tools package):
-ssh -p 2222 'alice+web-01@orion.example.com'
-```
-
-More: [CLIENT-CLI.md](docs/CLIENT-CLI.md), [openssh-clients.md](docs/openssh-clients.md).
-
-### From source
-
-```bash
-git clone https://github.com/orion-belt-dev/orion-belt.git
-cd orion-belt
-make build   # Go 1.27.3+ (see go.mod)
-```
-
-Local packages: `make packages` → install from `dist/` ([PACKAGING.md](docs/PACKAGING.md)).
+Per-system steps for the gateway, agents and clients, plus building from source: [INSTALL.md](docs/INSTALL.md). Production Compose and TLS: [SETUP.md](docs/SETUP.md) and [REVERSE_PROXY.md](docs/REVERSE_PROXY.md).
 
 ## Docs
 
 | Doc | |
 | --- | --- |
-| [Try in 10 minutes](docs/TRY_IN_10_MINUTES.md) | Lab path to first recorded session |
-| [SETUP.md](docs/SETUP.md) | Production / package first-run |
+| [Try in 10 minutes](docs/TRY_IN_10_MINUTES.md) | Lab path to a first recorded session |
+| [INSTALL.md](docs/INSTALL.md) | Packages for each system, from source |
+| [SETUP.md](docs/SETUP.md) | Production first run, single sign-on |
 | [SSH_CA.md](docs/SSH_CA.md) | Optional certificate authority |
 | [RDP_VNC.md](docs/RDP_VNC.md) | RDP and VNC through the agent tunnel |
 | [KUBERNETES.md](docs/KUBERNETES.md) | Just-in-time Kubernetes access |
 | [AGENT_MANAGEMENT.md](docs/AGENT_MANAGEMENT.md) | Reload, drain and update agents |
+| [CAPABILITIES.md](docs/CAPABILITIES.md) | Named, versioned capability definitions |
 | [COMPLIANCE_REPORTS.md](docs/COMPLIANCE_REPORTS.md) | SOC2 / ISO 27001 / PCI reports |
+| [PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md) | Built-in plugins (SIEM, Jira, ChatOps) and writing your own |
 | [GO_SDK.md](docs/GO_SDK.md) | Reusable Go SDK for API integrations |
 | [MULTI_LANGUAGE_SDK.md](docs/MULTI_LANGUAGE_SDK.md) | Python and TypeScript SDKs |
 | [openssh-clients.md](docs/openssh-clients.md) | Vanilla `ssh` via the gateway |
@@ -532,13 +206,14 @@ Local packages: `make packages` → install from `dist/` ([PACKAGING.md](docs/PA
 | [OBSERVABILITY.md](docs/OBSERVABILITY.md) | Metrics and logging |
 | [BENCHMARKS.md](docs/BENCHMARKS.md) | Session and throughput benchmarks, performance gate |
 | [OpenAPI](docs/openapi/openapi.yaml) | HTTP/WS API |
-| [ROADMAP.md](docs/ROADMAP.md) | Planned work (OIDC, secrets vault, DB gateway, HA and more) |
+| [ROADMAP.md](docs/ROADMAP.md) | Open work: database gateway, secrets vault, HA, SAML and more |
 
 ## Security
 
 - All connections use SSH. Recordings can be encrypted at rest with AES-GCM.
 - ReBAC, optionally backed by OpenFGA, controls access to each machine and remote account.
-- MFA supports TOTP and WebAuthn, and SSH logins accept FIDO `sk-*` keys.
+- MFA supports TOTP and WebAuthn, and SSH logins accept FIDO `sk-*` keys. After 1.6.0 the console can also sign in through an OpenID Connect provider, matched to users that already exist.
+- Plugin credentials stay tied to the host they were entered for: pointing a plugin at a new host means entering them again.
 - Temporary access expires automatically. The audit log records access and configuration changes.
 - There is no open signup. Accounts are created by an admin or operator; only the very first account on a new install can be created without signing in.
 - Plain users see only their own sessions, requests, grants and account details.
