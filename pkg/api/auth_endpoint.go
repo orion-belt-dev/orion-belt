@@ -194,17 +194,12 @@ func (s *APIServer) login(c *gin.Context) {
 		return
 	}
 
-	storedKey, _, _, _, err := ssh.ParseAuthorizedKey([]byte(user.PublicKey))
-	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
-		return
-	}
 	presented, _, _, _, err := ssh.ParseAuthorizedKey([]byte(req.PublicKey))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid public_key"})
 		return
 	}
-	if string(storedKey.Marshal()) != string(presented.Marshal()) {
+	if _, ok := s.authService.UserKeyMatches(ctx, user, presented); !ok {
 		metrics.Default.IncAuthFailure()
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return

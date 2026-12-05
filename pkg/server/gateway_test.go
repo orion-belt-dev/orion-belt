@@ -457,6 +457,63 @@ func TestGateway_UserCertLoginAndMFA(t *testing.T) {
 	}
 }
 
+// An account made by single sign-on has no primary key and is often named
+// by its email address. A key enrolled under it, and a certificate for that
+// key, must both carry a session through to the agent.
+func TestGateway_ProvisionedUserWithEnrolledKeyAndCert(t *testing.T) {
+	h := startHarness(t, caConfig)
+	h.connectAgent(t)
+	ctx := context.Background()
+
+	frank := common.NewUser("frank@corp.example", "frank@corp.example", "", false)
+	if err := h.srv.store.CreateUser(ctx, frank); err != nil {
+		t.Fatal(err)
+	}
+	_, key := writePrivateKey(t, t.TempDir(), "frank")
+	if err := h.srv.store.CreateSSHKey(ctx, &common.SSHKey{
+		ID: "11111111-2222-3333-4444-555555555555", UserID: frank.ID, Name: "laptop",
+		PublicKey: string(ssh.MarshalAuthorizedKey(key.PublicKey())), KeyType: key.PublicKey().Type(), CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	p := common.NewPermission(frank.ID, h.machine.ID, "ssh", []string{"deploy"}, "", nil)
+	if err := h.srv.store.CreatePermission(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+
+	run := func(signer ssh.Signer) string {
+		t.Helper()
+		c, err := h.dial(t, frank.Username, signer)
+		if err != nil {
+			t.Fatalf("dial: %v", err)
+		}
+		sess, err := c.NewSession()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer sess.Close()
+		out, _ := sess.CombinedOutput("deploy@web-01 uptime -p")
+		return string(out)
+	}
+	if out := run(key); !strings.Contains(out, `ran "uptime -p" as deploy`) {
+		t.Fatalf("enrolled key session = %q", out)
+	}
+
+	cert, err := h.srv.ca.IssueUserCert(ctx, frank.ID, frank.Username, key.PublicKey(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certSigner, _ := ssh.NewCertSigner(cert, key)
+	if out := run(certSigner); !strings.Contains(out, `ran "uptime -p" as deploy`) {
+		t.Fatalf("certificate session = %q", out)
+	}
+
+	_, stranger := writePrivateKey(t, t.TempDir(), "stranger")
+	if _, err := h.dial(t, frank.Username, stranger); err == nil {
+		t.Fatal("a key frank never enrolled was accepted")
+	}
+}
+
 func TestGateway_RenewsOwnHostCertWhenDue(t *testing.T) {
 	h := startHarness(t, caConfig)
 	if h.srv.hostCert == nil {

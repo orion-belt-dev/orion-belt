@@ -79,23 +79,34 @@ func (a *AuthService) AuthenticateUser(ctx context.Context, username string, pub
 		return nil, fmt.Errorf("authentication failed")
 	}
 
-	if matchSSHKey(publicKey, user.PublicKey) {
-		a.logger.Info("User authenticated: %s (primary key, type=%s)", authUser, publicKey.Type())
+	if name, ok := a.UserKeyMatches(ctx, user, publicKey); ok {
+		a.logger.Info("User authenticated: %s (key=%s type=%s)", authUser, name, publicKey.Type())
 		return user, nil
-	}
-
-	keys, err := a.store.ListUserSSHKeys(ctx, user.ID)
-	if err == nil {
-		for _, k := range keys {
-			if matchSSHKey(publicKey, k.PublicKey) {
-				a.logger.Info("User authenticated: %s (key=%s type=%s)", authUser, k.Name, publicKey.Type())
-				return user, nil
-			}
-		}
 	}
 
 	a.logger.Warn("Public key mismatch for user: %s (presented type=%s)", authUser, publicKey.Type())
 	return nil, fmt.Errorf("authentication failed")
+}
+
+// UserKeyMatches reports whether presented is one of user's SSH keys: the
+// primary key on the account or a key enrolled under it, which is the only
+// kind a user created by single sign-on has. name is "primary" or the
+// enrolled key's name.
+func (a *AuthService) UserKeyMatches(ctx context.Context, user *common.User, presented ssh.PublicKey) (name string, ok bool) {
+	if matchSSHKey(presented, user.PublicKey) {
+		return "primary", true
+	}
+	keys, err := a.store.ListUserSSHKeys(ctx, user.ID)
+	if err != nil {
+		a.logger.Warn("Listing SSH keys of %s failed: %v", user.Username, err)
+		return "", false
+	}
+	for _, k := range keys {
+		if matchSSHKey(presented, k.PublicKey) {
+			return k.Name, true
+		}
+	}
+	return "", false
 }
 
 func matchSSHKey(presented ssh.PublicKey, authorizedLine string) bool {

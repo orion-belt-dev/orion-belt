@@ -482,6 +482,45 @@ func TestGrantPermission_Failures(t *testing.T) {
 	})
 }
 
+func TestUserKeyMatches(t *testing.T) {
+	ctx := context.Background()
+	svc, store, logs := newService(t)
+	primary, primaryLine := newKeyPair(t)
+	enrolled, enrolledLine := newKeyPair(t)
+	stranger, _ := newKeyPair(t)
+	alice := addUser(store, "alice", common.RoleUser, false, primaryLine)
+	// An account made by single sign-on has no primary key.
+	sso := addUser(store, "sso", common.RoleUser, false, "")
+	store.sshKeys[alice.ID] = []*common.SSHKey{{Name: "laptop", PublicKey: enrolledLine}}
+	store.sshKeys[sso.ID] = []*common.SSHKey{{Name: "laptop", PublicKey: enrolledLine}}
+
+	cases := []struct {
+		user     *common.User
+		key      ssh.PublicKey
+		wantName string
+		wantOK   bool
+	}{
+		{alice, primary, "primary", true},
+		{alice, enrolled, "laptop", true},
+		{sso, enrolled, "laptop", true},
+		{sso, primary, "", false},
+		{alice, stranger, "", false},
+	}
+	for _, tc := range cases {
+		if name, ok := svc.UserKeyMatches(ctx, tc.user, tc.key); ok != tc.wantOK || name != tc.wantName {
+			t.Errorf("%s: UserKeyMatches = %q, %v; want %q, %v", tc.user.Username, name, ok, tc.wantName, tc.wantOK)
+		}
+	}
+
+	store.fail["ListUserSSHKeys"] = errDB
+	if _, ok := svc.UserKeyMatches(ctx, sso, enrolled); ok {
+		t.Error("matched while the key list failed")
+	}
+	if !strings.Contains(logs.String(), "Listing SSH keys of sso failed") {
+		t.Errorf("log = %q, want the key list failure", logs.String())
+	}
+}
+
 func TestRevokePermission(t *testing.T) {
 	ctx := context.Background()
 	svc, store, logs := newService(t)

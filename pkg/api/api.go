@@ -417,15 +417,6 @@ type LoginWithKeyResponse struct {
 	} `json:"user"`
 }
 
-func normalizeKey(k string) string {
-	parts := strings.Fields(strings.TrimSpace(k))
-	if len(parts) >= 2 {
-		// Returns "ssh-rsa <key-data>"
-		return parts[0] + " " + parts[1]
-	}
-	return k
-}
-
 // loginWithKey handles API key-based authentication for client tools
 // This is specifically for osh/ocp/oadmin tools, not web sessions
 func (s *APIServer) loginWithKey(c *gin.Context) {
@@ -444,17 +435,14 @@ func (s *APIServer) loginWithKey(c *gin.Context) {
 		return
 	}
 
-	// Verify the public key matches what's in the database
-	// The public key should be in OpenSSH format
-	if normalizeKey(user.PublicKey) != normalizeKey(req.PublicKey) {
-		s.logger.Warn("Public key mismatch for user: %s", req.Username)
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
-		return
-	}
-
 	presented, _, _, _, err := ssh.ParseAuthorizedKey([]byte(req.PublicKey))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid public_key"})
+		return
+	}
+	if _, ok := s.authService.UserKeyMatches(ctx, user, presented); !ok {
+		s.logger.Warn("Public key mismatch for user: %s", req.Username)
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
 	if err := s.verifyPossession(req.Username, req.Challenge, req.SignatureFormat, req.Signature, presented); err != nil {
