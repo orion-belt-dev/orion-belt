@@ -123,8 +123,35 @@ func (c *Client) SetBearerToken(token string) {
 // APIError captures non-2xx API responses.
 type APIError struct {
 	StatusCode int
-	Message    string
-	Body       string
+	// Kind is the gateway error code from the JSON "code" field
+	// (invalid, unauthenticated, forbidden, not_found, conflict,
+	// unavailable, internal). Empty when the body omitted it.
+	Kind    string
+	Message string
+	Body    string
+}
+
+// apiErrorFromBody builds an APIError from a non-2xx response body.
+func apiErrorFromBody(statusCode int, respBody []byte) *APIError {
+	apiErr := &APIError{StatusCode: statusCode, Body: strings.TrimSpace(string(respBody))}
+	if len(respBody) == 0 {
+		return apiErr
+	}
+	var payload struct {
+		Error   string `json:"error"`
+		Message string `json:"message"`
+		Code    string `json:"code"`
+	}
+	if err := json.Unmarshal(respBody, &payload); err != nil {
+		return apiErr
+	}
+	if payload.Error != "" {
+		apiErr.Message = payload.Error
+	} else if payload.Message != "" {
+		apiErr.Message = payload.Message
+	}
+	apiErr.Kind = payload.Code
+	return apiErr
 }
 
 func (e *APIError) Error() string {
@@ -199,21 +226,7 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body any, o
 	}
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		apiErr := &APIError{StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(respBody))}
-		if len(respBody) > 0 {
-			var payload struct {
-				Error   string `json:"error"`
-				Message string `json:"message"`
-			}
-			if err := json.Unmarshal(respBody, &payload); err == nil {
-				if payload.Error != "" {
-					apiErr.Message = payload.Error
-				} else if payload.Message != "" {
-					apiErr.Message = payload.Message
-				}
-			}
-		}
-		return apiErr
+		return apiErrorFromBody(resp.StatusCode, respBody)
 	}
 
 	if out != nil && len(respBody) > 0 {
