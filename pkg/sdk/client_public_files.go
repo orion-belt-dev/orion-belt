@@ -78,21 +78,7 @@ func (c *Client) doMultipart(ctx context.Context, method, path string, fields ma
 		return fmt.Errorf("read response: %w", err)
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		apiErr := &APIError{StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(respBody))}
-		if len(respBody) > 0 {
-			var payload struct {
-				Error   string `json:"error"`
-				Message string `json:"message"`
-			}
-			if err := json.Unmarshal(respBody, &payload); err == nil {
-				if payload.Error != "" {
-					apiErr.Message = payload.Error
-				} else if payload.Message != "" {
-					apiErr.Message = payload.Message
-				}
-			}
-		}
-		return apiErr
+		return apiErrorFromBody(resp.StatusCode, respBody)
 	}
 
 	if out != nil && len(respBody) > 0 {

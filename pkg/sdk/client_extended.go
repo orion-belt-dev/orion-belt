@@ -48,7 +48,7 @@ func (c *Client) doRequestBytes(ctx context.Context, method, path string, body a
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return nil, &APIError{StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(respBody))}
+		return nil, apiErrorFromBody(resp.StatusCode, respBody)
 	}
 	return respBody, nil
 }

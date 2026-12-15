@@ -98,9 +98,9 @@ func TestUserAgentOnEveryRequestPath(t *testing.T) {
 
 func TestAPIErrorIncludesServerMessage(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"error":"denied"}`))
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error":"denied","code":"forbidden"}`))
 	}))
 	defer server.Close()
 
@@ -123,6 +123,9 @@ func TestAPIErrorIncludesServerMessage(t *testing.T) {
 	}
 	if apiErr.Message != "denied" {
 		t.Fatalf("unexpected message: %q", apiErr.Message)
+	}
+	if apiErr.Kind != "forbidden" {
+		t.Fatalf("unexpected kind: %q", apiErr.Kind)
 	}
 	if !strings.Contains(apiErr.Error(), "denied") {
 		t.Fatalf("expected error text to include message, got %q", apiErr.Error())
