@@ -130,6 +130,60 @@ func TestGateway_SessionVariants(t *testing.T) {
 	})
 }
 
+// runClient uses a strings.Reader and therefore closes stdin after the input.
+// Keep stdin open here to match a real interactive terminal.
+func TestGateway_InteractiveShellExitStatusWithClientInputOpen(t *testing.T) {
+	h := startHarness(t, nil)
+	h.connectAgent(t)
+	h.grant(t, "root")
+
+	conn, err := h.dial(t, "alice+root%web-01", h.aliceKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	sess, err := conn.NewSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+
+	out := &syncBuffer{}
+	sess.Stdout = out
+	sess.Stderr = out
+	stdin, err := sess.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stdin.Close()
+
+	if err := sess.RequestPty("xterm", 24, 80, ssh.TerminalModes{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sess.Shell(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stdin.Write([]byte("hi\n")); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- sess.Wait() }()
+
+	select {
+	case err := <-done:
+		if exitErr, ok := err.(*ssh.ExitError); !ok || exitErr.ExitStatus() != 7 {
+			t.Fatalf("session error = %v, want exit status 7", err)
+		}
+		if !strings.Contains(out.String(), "echo:hi") {
+			t.Fatalf("session ended without shell output: %q", out.String())
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("interactive session did not end while client input stayed open; output: %q", out.String())
+	}
+}
+
 func TestGateway_UserNamedLikeMachineIsAClient(t *testing.T) {
 	h := startHarness(t, nil)
 	ctx := context.Background()
