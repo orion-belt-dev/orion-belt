@@ -1200,6 +1200,9 @@ func (s *Server) startInteractiveShell(clientChannel, agentChannel ssh.Channel, 
 					s.logger.Debug("Forwarded exit-status to client")
 					close(statusDone)
 				})
+				if req.WantReply {
+					req.Reply(true, nil)
+				}
 			default:
 				if req.WantReply {
 					req.Reply(true, nil)
