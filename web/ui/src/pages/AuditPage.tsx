@@ -7,6 +7,7 @@ import { Pagination, SortTh, useTableState } from "../components/DataTable";
 import { useUserDirectory } from "../lib/useUserDirectory";
 import { ComplianceReportsCard } from "../components/ComplianceReportsCard";
 import { FlaggedSessionsCard } from "../components/FlaggedSessionsCard";
+import { AnomalySettingsCard } from "../components/AnomalySettingsCard";
 import { useAuth } from "../auth/AuthContext";
 import { roleOf } from "../lib/nav";
 
@@ -103,6 +104,7 @@ export function AuditPage() {
         </div>
       </div>
       {canExportCompliance ? <FlaggedSessionsCard userName={userName} /> : null}
+      {role === "admin" || role === "operator" ? <AnomalySettingsCard canSave={role === "admin"} /> : null}
       {canExportCompliance ? <ComplianceReportsCard /> : null}
       <div className="card">
         {exportErr ? <div className="err">{exportErr}</div> : null}

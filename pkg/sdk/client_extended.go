@@ -405,6 +405,36 @@ func (c *Client) PutRiskPolicy(ctx context.Context, policy RiskPolicy) (*RiskPol
 	return &out, nil
 }
 
+// GetAnomalySettings returns the anomaly detector's thresholds (the
+// defaults when none have been set). Admins and operators.
+func (c *Client) GetAnomalySettings(ctx context.Context) (*AnomalySettings, error) {
+	var out AnomalySettings
+	if err := c.Do(ctx, http.MethodGet, "/admin/anomaly-settings", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PutAnomalySettings replaces the anomaly thresholds; they apply to the next
+// session. Admin-only.
+func (c *Client) PutAnomalySettings(ctx context.Context, settings AnomalySettings) (*AnomalySettings, error) {
+	var out AnomalySettings
+	if err := c.Do(ctx, http.MethodPut, "/admin/anomaly-settings", settings, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PreviewAnomalySettings replays recent sessions under the thresholds in
+// force and under settings, without saving anything. Admins and operators.
+func (c *Client) PreviewAnomalySettings(ctx context.Context, settings AnomalySettings) (*AnomalyPreview, error) {
+	var out AnomalyPreview
+	if err := c.Do(ctx, http.MethodPost, "/admin/anomaly-settings/preview", settings, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // GetTicketPolicy returns the rules for ticket references on access
 // requests. Any signed-in user may read it.
 func (c *Client) GetTicketPolicy(ctx context.Context) (*TicketPolicy, error) {
@@ -534,6 +564,121 @@ func (c *Client) UpdateIdPGroupMapping(ctx context.Context, id string, in IdPGro
 // mapping. Admin-only.
 func (c *Client) DeleteIdPGroupMapping(ctx context.Context, id string) error {
 	return c.Do(ctx, http.MethodDelete, "/admin/idp-group-mappings/"+url.PathEscape(id), nil, nil)
+}
+
+// ListAccessRoles returns every access role with its members. Admins and
+// operators.
+func (c *Client) ListAccessRoles(ctx context.Context) ([]AccessRole, error) {
+	var out []AccessRole
+	if err := c.Do(ctx, http.MethodGet, "/admin/access-roles", nil, &out); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = []AccessRole{}
+	}
+	return out, nil
+}
+
+// GetAccessRole returns one access role with its members. Admins and
+// operators.
+func (c *Client) GetAccessRole(ctx context.Context, id string) (*AccessRole, error) {
+	var out AccessRole
+	if err := c.Do(ctx, http.MethodGet, "/admin/access-roles/"+url.PathEscape(id), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CreateAccessRole adds an access role. Admin-only.
+func (c *Client) CreateAccessRole(ctx context.Context, in AccessRoleInput) (*AccessRole, error) {
+	var out AccessRole
+	if err := c.Do(ctx, http.MethodPost, "/admin/access-roles", in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UpdateAccessRole replaces an access role and applies the change to
+// everyone holding it. Admin-only.
+func (c *Client) UpdateAccessRole(ctx context.Context, id string, in AccessRoleInput) (*AccessRole, error) {
+	var out AccessRole
+	if err := c.Do(ctx, http.MethodPut, "/admin/access-roles/"+url.PathEscape(id), in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DeleteAccessRole revokes the grants an access role gave, then deletes it.
+// Admin-only.
+func (c *Client) DeleteAccessRole(ctx context.Context, id string) error {
+	return c.Do(ctx, http.MethodDelete, "/admin/access-roles/"+url.PathEscape(id), nil, nil)
+}
+
+// AssignAccessRole gives a user an access role directly. Admin-only.
+func (c *Client) AssignAccessRole(ctx context.Context, roleID, userID string) (*AccessRole, error) {
+	var out AccessRole
+	if err := c.Do(ctx, http.MethodPut, "/admin/access-roles/"+url.PathEscape(roleID)+"/members/"+url.PathEscape(userID), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UnassignAccessRole removes a direct assignment and the grants it gave.
+// Admin-only.
+func (c *Client) UnassignAccessRole(ctx context.Context, roleID, userID string) (*AccessRole, error) {
+	var out AccessRole
+	if err := c.Do(ctx, http.MethodDelete, "/admin/access-roles/"+url.PathEscape(roleID)+"/members/"+url.PathEscape(userID), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListCommandRules returns every command rule. Admins and operators.
+func (c *Client) ListCommandRules(ctx context.Context) ([]CommandRule, error) {
+	var out []CommandRule
+	if err := c.Do(ctx, http.MethodGet, "/admin/command-rules", nil, &out); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = []CommandRule{}
+	}
+	return out, nil
+}
+
+// CreateCommandRule adds a command rule; it applies to the next command.
+// Admin-only.
+func (c *Client) CreateCommandRule(ctx context.Context, in CommandRuleInput) (*CommandRule, error) {
+	var out CommandRule
+	if err := c.Do(ctx, http.MethodPost, "/admin/command-rules", in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UpdateCommandRule replaces a command rule. Admin-only.
+func (c *Client) UpdateCommandRule(ctx context.Context, id string, in CommandRuleInput) (*CommandRule, error) {
+	var out CommandRule
+	if err := c.Do(ctx, http.MethodPut, "/admin/command-rules/"+url.PathEscape(id), in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DeleteCommandRule removes a command rule. Admin-only.
+func (c *Client) DeleteCommandRule(ctx context.Context, id string) error {
+	return c.Do(ctx, http.MethodDelete, "/admin/command-rules/"+url.PathEscape(id), nil, nil)
+}
+
+// CheckCommand reports what the command rules would decide for command on
+// machine (name or ID); an empty command is an interactive shell. Nothing
+// runs. Admins and operators.
+func (c *Client) CheckCommand(ctx context.Context, machine, command string) (*CommandCheck, error) {
+	var out CommandCheck
+	body := map[string]string{"machine": machine, "command": command}
+	if err := c.Do(ctx, http.MethodPost, "/admin/command-rules/check", body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // ListNotificationTemplates returns the copy for every templatable event,

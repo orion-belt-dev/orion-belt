@@ -371,6 +371,9 @@ func (s *Server) Start() error {
 
 	// Periodic expired HTTP session cleanup
 	go s.runSessionCleanupLoop()
+	if s.apiServer != nil && s.apiServer.IdPPollInterval() > 0 {
+		go s.runIdPPollLoop(s.apiServer.IdPPollInterval())
+	}
 
 	// Kubernetes bindings follow their grants, including expiry
 	go s.runKubeReconcileLoop()
@@ -951,6 +954,21 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 		return
 	}
 
+	// Command rules are checked before a session or agent channel exists,
+	// so a refused command never reaches the machine.
+	if d := common.CheckCommandRules(authCtx, s.store, machine, remoteCommand, remoteCommand == ""); !d.Allowed {
+		s.logger.Warn("Command refused for %s on %s@%s: %s", username, remoteUser, machineName, d.Reason)
+		authSpan.SetStatus(codes.Error, "command refused")
+		authSpan.End()
+		span.SetStatus(codes.Error, "command refused")
+		if err := s.store.CreateAuditLog(ctx, common.NewCommandDeniedAudit(userID, machine, remoteUser, remoteCommand, "ssh", "", d)); err != nil {
+			s.logger.Error("Failed to audit refused command for %s on %s: %v", username, machineName, err)
+		}
+		clientChannel.Write([]byte(fmt.Sprintf("\n> Command refused on %s: %s\n\n", machineName, d.Reason)))
+		clientChannel.SendRequest("exit-status", false, []byte{0, 0, 0, 1})
+		return
+	}
+
 	authSpan.End()
 
 	// Get agent connection
@@ -1392,6 +1410,40 @@ var (
 	retentionInterval         = 6 * time.Hour
 	agentCommandTimeout       = 15 * time.Second
 )
+
+// runIdPPollLoop reads users' groups from the identity provider between
+// sign-ins and applies the group mappings (auth.oidc.poll_interval).
+func (s *Server) runIdPPollLoop(interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.shutdown:
+			return
+		case <-ticker.C:
+			s.pollIdPGroupsOnce(interval)
+		}
+	}
+}
+
+func (s *Server) pollIdPGroupsOnce(interval time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), interval)
+	defer cancel()
+	go func() {
+		select {
+		case <-s.shutdown:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	res, ran, err := s.apiServer.PollIdPGroups(ctx)
+	if err != nil {
+		s.logger.Warn("IdP group poll: %v", err)
+	}
+	if ran && (res.Polled+res.Revoked+res.Failed) > 0 {
+		s.logger.Info("IdP group poll: %d synced, %d revoked, %d skipped, %d failed", res.Polled, res.Revoked, res.Skipped, res.Failed)
+	}
+}
 
 // runCARevocationRefreshLoop reloads revoked serials so multi-instance or
 // out-of-band DB revocations take effect without restart.

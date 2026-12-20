@@ -24,7 +24,7 @@ Agents dial out. Sessions are recorded. Access expires on its own.
 
 Orion Belt is a self-hosted access gateway for SSH, RDP, VNC and Kubernetes, with privileged access management (PAM) workflows. Agents on your servers connect out to the gateway over reverse SSH, so targets need no inbound ports. The gateway adds session recording and live watch, just-in-time access with approvals, MFA and WebAuthn, relationship-based access control (ReBAC), and an optional SSH certificate authority.
 
-> Version 1.7.0 is the current release. Orion Belt is free and open source under the [GNU AGPL v3.0](LICENSE). See [orion-belt.dev](https://orion-belt.dev) for details.
+> Version 1.8.0 is the current release. Orion Belt is free and open source under the [GNU AGPL v3.0](LICENSE). See [orion-belt.dev](https://orion-belt.dev) for details.
 
 ## Orion Belt in Action
 
@@ -107,10 +107,12 @@ Facts about other projects come from their own documentation: Teleport's [featur
 - **Clients:** `osh`, `ocp` and `oadmin`, or standard OpenSSH (`user+machine@gateway`).
 - **Just-in-time access:** request, approve, and receive a time-limited grant from the console, the API, or Slack, Discord, Teams and Rocket.Chat. Admins can require a change ticket on every request.
 - **Web console:** terminal, file browser, session playback and live watch, and management of users, machines and permissions.
-- **Single sign-on:** OpenID Connect for the console, with PKCE, logins matched to existing users and an optional second-factor check; see [SETUP.md](docs/SETUP.md#single-sign-on-oidc).
+- **Single sign-on:** OpenID Connect for the console, with PKCE, an optional second-factor check, accounts created on first sign-in under allow/deny rules, and provider groups mapped to roles, grants and access roles, read at sign-in and optionally on a poll; see [SETUP.md](docs/SETUP.md#single-sign-on-oidc).
 - **Capability definitions:** named, versioned descriptions of what access is for ("restart payment service"), mapped to machines, logins and commands; see [CAPABILITIES.md](docs/CAPABILITIES.md).
 - **Usage dashboard:** access volume, approval latency and most-used targets over a rolling window.
 - **Compliance and risk:** SOC2, ISO 27001 and PCI reports (CSV/PDF/JSON), explain-access, risk-based auto-approve/escalate, anomaly flags; see [COMPLIANCE_REPORTS.md](docs/COMPLIANCE_REPORTS.md) and [RISK.md](docs/RISK.md).
+- **Access roles:** named sets of machine grants assigned to users directly or through single sign-on groups, resolved to ordinary grants that follow role edits and newly tagged machines; see [ACCESS_ROLES.md](docs/ACCESS_ROLES.md).
+- **Command rules:** allow and deny lists for commands on a machine or on tagged machines, enforced at the gateway before the agent; see [COMMAND_RULES.md](docs/COMMAND_RULES.md).
 - **Plugins:** audit logging, email, webhook and Slack notifications, ChatOps approvals, SIEM forwarding and Jira tickets, configured from the console; see [PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md).
 - **Operations:** Prometheus metrics, JSON logs, an OpenAPI specification, and GPG-signed deb/rpm plus RSA-signed apk repositories.
 

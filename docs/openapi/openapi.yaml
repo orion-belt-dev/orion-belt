@@ -2556,6 +2556,373 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /api/v1/admin/anomaly-settings:
+    get:
+      tags: [Admin]
+      summary: Get the anomaly detector's thresholds
+      description: The stored thresholds, or the defaults when none have been set. Admins and operators.
+      responses:
+        "200":
+          description: Thresholds in force
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalySettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags: [Admin]
+      summary: Replace the anomaly thresholds (admin only)
+      description: |
+        Every field is replaced. The thresholds are read when each session
+        starts, so a change applies to the next session with no restart. The
+        change is audited as `anomaly_settings.update` with the values before
+        and after.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnomalySettings"
+      responses:
+        "200":
+          description: Saved thresholds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalySettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/anomaly-settings/preview:
+    post:
+      tags: [Admin]
+      summary: Preview anomaly thresholds without saving them
+      description: |
+        Replays the latest 200 sessions, each against the sessions its user
+        started before it, under the thresholds in force and under the posted
+        ones. Nothing is saved or audited. Admins and operators.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnomalySettings"
+      responses:
+        "200":
+          description: Flags under both settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalyPreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/access-roles:
+    get:
+      tags: [Admin]
+      summary: List access roles
+      description: Admins and operators. Each role lists its members.
+      responses:
+        "200":
+          description: Access roles by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccessRole"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Admin]
+      summary: Add an access role (admin only)
+      description: Audited as `access_role.create`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessRoleInput"
+      responses:
+        "201":
+          description: Created role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessRole"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/admin/access-roles/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      tags: [Admin]
+      summary: Get an access role
+      description: Admins and operators.
+      responses:
+        "200":
+          description: The role and its members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessRole"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Admin]
+      summary: Replace an access role (admin only)
+      description: |
+        Applies the change to everyone holding the role before it returns:
+        grants for machines the role no longer covers are revoked, and new
+        ones are created. Audited as `access_role.update` with before and
+        after, and each grant change as `access_role.grant.add`, `.update`
+        or `.revoke`. If applying fails the role is still saved and the
+        error is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessRoleInput"
+      responses:
+        "200":
+          description: Saved role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessRole"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Admin]
+      summary: Delete an access role (admin only)
+      description: |
+        Revokes the grants the role gave, then deletes it. Refused with 409
+        while a single sign-on group mapping assigns the role. Audited as
+        `access_role.delete`.
+      responses:
+        "200":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/admin/access-roles/{id}/members/{user_id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+      - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Admin]
+      summary: Assign an access role to a user (admin only)
+      description: Creates the role's grants for the user. Audited as `access_role.member.add`.
+      responses:
+        "200":
+          description: The role and its members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessRole"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Admin]
+      summary: Remove a direct assignment (admin only)
+      description: |
+        Revokes the grants the assignment gave. An assignment from a single
+        sign-on group stays until the group changes. Audited as
+        `access_role.member.remove`.
+      responses:
+        "200":
+          description: The role and its members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessRole"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/admin/command-rules:
+    get:
+      tags: [Admin]
+      summary: List command rules
+      description: Admins and operators.
+      responses:
+        "200":
+          description: Command rules by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CommandRule"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Admin]
+      summary: Add a command rule (admin only)
+      description: |
+        Applies to the next command on every machine the rule selects,
+        through the gateway, the console terminal and the file browser.
+        Audited as `command_rule.create`. Refused commands are audited as
+        `session.command.denied`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommandRuleInput"
+      responses:
+        "201":
+          description: Created rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/command-rules/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Admin]
+      summary: Replace a command rule (admin only)
+      description: Audited as `command_rule.update` with the rule before and after.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommandRuleInput"
+      responses:
+        "200":
+          description: Saved rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Admin]
+      summary: Delete a command rule (admin only)
+      description: Audited as `command_rule.delete`.
+      responses:
+        "200":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/admin/command-rules/check:
+    post:
+      tags: [Admin]
+      summary: Check a command against the rules
+      description: |
+        What the rules in force would decide for a command on a machine,
+        named by name or ID. An empty command is an interactive shell.
+        Nothing is run or audited. Admins and operators.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [machine]
+              properties:
+                machine:
+                  type: string
+                command:
+                  type: string
+      responses:
+        "200":
+          description: Decision
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  allowed:
+                    type: boolean
+                  reason:
+                    type: string
+                  rule_ids:
+                    type: array
+                    items:
+                      type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/admin/notifications/policy:
     get:
       tags: [Admin, Notifications]
@@ -3667,6 +4034,123 @@ components:
           minimum: 0
           maximum: 24
       required: [start, end]
+    AnomalySettings:
+      type: object
+      properties:
+        first_access_enabled:
+          type: boolean
+          description: Flag a user's first session on a sensitive machine.
+        first_access_min_sensitivity:
+          type: string
+          enum: [medium, high]
+          description: Lowest machine sensitivity that counts for first access.
+        off_hours_enabled:
+          type: boolean
+          description: Flag sessions started outside the user's usual hours.
+        history_limit:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          description: How many of the user's past sessions are read.
+        min_history:
+          type: integer
+          minimum: 1
+          description: Past sessions needed before off-hours is judged; at most history_limit.
+        hour_tolerance:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: Hours either side of the usual ones that are not flagged.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_by:
+          type: string
+          readOnly: true
+    AnomalyPreview:
+      type: object
+      properties:
+        sessions_checked:
+          type: integer
+        current:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Flags raised under the thresholds in force, by kind.
+        proposed:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Flags raised under the posted thresholds, by kind.
+        changes:
+          type: array
+          description: Up to 50 sessions whose flags differ.
+          items:
+            type: object
+            properties:
+              session_id:
+                type: string
+              user_id:
+                type: string
+              machine_id:
+                type: string
+              start_time:
+                type: string
+                format: date-time
+              current:
+                type: array
+                items:
+                  type: string
+              proposed:
+                type: array
+                items:
+                  type: string
+        changes_truncated:
+          type: boolean
+    CommandRuleInput:
+      type: object
+      required: [name]
+      description: Set exactly one of machine_id and machine_tags, and at least one pattern.
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        machine_id:
+          type: string
+        machine_tags:
+          type: object
+          additionalProperties:
+            type: string
+        allow:
+          type: array
+          maxItems: 50
+          description: Only commands matching one of these may run; interactive shells and shell special characters are refused.
+          items:
+            type: string
+            maxLength: 256
+        deny:
+          type: array
+          maxItems: 50
+          description: Commands matching any of these are refused. Checked before allow.
+          items:
+            type: string
+            maxLength: 256
+    CommandRule:
+      allOf:
+        - $ref: "#/components/schemas/CommandRuleInput"
+        - type: object
+          properties:
+            id:
+              type: string
+            created_by:
+              type: string
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
     RiskPolicy:
       type: object
       properties:
@@ -3858,9 +4342,53 @@ components:
           description: Logins, or for k8s namespace/role scopes. Required for ssh/scp/both; empty for rdp and vnc.
           maxItems: 20
           items: { type: string }
+    AccessRoleInput:
+      type: object
+      required: [name, grants]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        grants:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/IdPGrant"
+    AccessRoleMember:
+      type: object
+      properties:
+        role_id: { type: string }
+        user_id: { type: string }
+        source:
+          type: string
+          enum: [direct, idp]
+          description: "`idp` when a single sign-on group mapping gives the role."
+        assigned_by: { type: string }
+        assigned_at: { type: string, format: date-time }
+    AccessRole:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/IdPGrant"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccessRoleMember"
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     IdPGroupMappingInput:
       type: object
-      description: Set `role`, `grant`, or both.
+      description: Set any of `role`, `grant` and `access_role_id`.
       required: [group]
       properties:
         group:
@@ -3873,6 +4401,9 @@ components:
           description: Role to give members. With several matching mappings the highest role wins.
         grant:
           $ref: "#/components/schemas/IdPGrant"
+        access_role_id:
+          type: string
+          description: Access role to give members.
     IdPGroupMapping:
       type: object
       properties:
@@ -3881,6 +4412,7 @@ components:
         role: { type: string }
         grant:
           $ref: "#/components/schemas/IdPGrant"
+        access_role_id: { type: string }
         created_by: { type: string }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

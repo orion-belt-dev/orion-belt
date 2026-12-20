@@ -21,8 +21,12 @@ from .types import (
     AccessAnomaly,
     AccessExplanation,
     AccessRequest,
+    AccessRole,
+    AccessRoleInput,
     AgentInstallScriptRequest,
     AgentInstallScriptResponse,
+    AnomalyPreview,
+    AnomalySettings,
     APIKey,
     APIKeyLoginResult,
     AuditLog,
@@ -34,6 +38,9 @@ from .types import (
     CapabilityDefinition,
     CapabilityDefinitionInput,
     CapabilityVersion,
+    CommandCheck,
+    CommandRule,
+    CommandRuleInput,
     CreateAccessRequestRequest,
     CreateAPIKeyRequest,
     CreateAPIKeyResponse,
@@ -595,6 +602,18 @@ class OrionBeltClient:
         """Replaces the risk policy outright; send the whole document."""
         return cast(RiskPolicy, self.request("PUT", "/admin/risk-policy", policy))
 
+    def get_anomaly_settings(self) -> AnomalySettings:
+        """The anomaly detector's thresholds (the defaults when none are set)."""
+        return cast(AnomalySettings, self.request("GET", "/admin/anomaly-settings"))
+
+    def put_anomaly_settings(self, settings: AnomalySettings) -> AnomalySettings:
+        """Replaces every threshold; they apply to the next session."""
+        return cast(AnomalySettings, self.request("PUT", "/admin/anomaly-settings", settings))
+
+    def preview_anomaly_settings(self, settings: AnomalySettings) -> AnomalyPreview:
+        """Replays recent sessions under the thresholds in force and under settings; saves nothing."""
+        return cast(AnomalyPreview, self.request("POST", "/admin/anomaly-settings/preview", settings))
+
     def get_ticket_policy(self) -> TicketPolicy:
         """Whether access requests must name a change ticket, and in what format."""
         return cast(TicketPolicy, self.request("GET", "/ticket-policy"))
@@ -658,6 +677,54 @@ class OrionBeltClient:
     def delete_idp_group_mapping(self, mapping_id: str) -> None:
         """Removes the access a mapping gave, then the mapping (admins)."""
         self.request("DELETE", f"/admin/idp-group-mappings/{_seg(mapping_id)}")
+
+    def list_access_roles(self) -> list[AccessRole]:
+        """Returns every access role with its members (admins and operators)."""
+        return self._list("/admin/access-roles")
+
+    def get_access_role(self, role_id: str) -> AccessRole:
+        """Returns one access role with its members (admins and operators)."""
+        return cast(AccessRole, self.request("GET", f"/admin/access-roles/{_seg(role_id)}"))
+
+    def create_access_role(self, role: AccessRoleInput) -> AccessRole:
+        """Adds an access role (admins)."""
+        return cast(AccessRole, self.request("POST", "/admin/access-roles", role))
+
+    def update_access_role(self, role_id: str, role: AccessRoleInput) -> AccessRole:
+        """Replaces an access role and applies it to everyone holding it (admins)."""
+        return cast(AccessRole, self.request("PUT", f"/admin/access-roles/{_seg(role_id)}", role))
+
+    def delete_access_role(self, role_id: str) -> None:
+        """Revokes the grants an access role gave, then deletes it (admins)."""
+        self.request("DELETE", f"/admin/access-roles/{_seg(role_id)}")
+
+    def assign_access_role(self, role_id: str, user_id: str) -> AccessRole:
+        """Gives a user an access role directly (admins)."""
+        return cast(AccessRole, self.request("PUT", f"/admin/access-roles/{_seg(role_id)}/members/{_seg(user_id)}"))
+
+    def unassign_access_role(self, role_id: str, user_id: str) -> AccessRole:
+        """Removes a direct assignment and the grants it gave (admins)."""
+        return cast(AccessRole, self.request("DELETE", f"/admin/access-roles/{_seg(role_id)}/members/{_seg(user_id)}"))
+
+    def list_command_rules(self) -> list[CommandRule]:
+        """Returns every command rule (admins and operators)."""
+        return self._list("/admin/command-rules")
+
+    def create_command_rule(self, rule: CommandRuleInput) -> CommandRule:
+        """Adds a command rule; it applies to the next command (admins)."""
+        return cast(CommandRule, self.request("POST", "/admin/command-rules", rule))
+
+    def update_command_rule(self, rule_id: str, rule: CommandRuleInput) -> CommandRule:
+        """Replaces a command rule (admins)."""
+        return cast(CommandRule, self.request("PUT", f"/admin/command-rules/{_seg(rule_id)}", rule))
+
+    def delete_command_rule(self, rule_id: str) -> None:
+        """Removes a command rule (admins)."""
+        self.request("DELETE", f"/admin/command-rules/{_seg(rule_id)}")
+
+    def check_command(self, machine: str, command: str = "") -> CommandCheck:
+        """What the command rules would decide; an empty command is an interactive shell. Nothing runs."""
+        return cast(CommandCheck, self.request("POST", "/admin/command-rules/check", {"machine": machine, "command": command}))
 
     # Sessions, audit, reporting
 

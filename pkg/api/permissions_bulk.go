@@ -126,6 +126,7 @@ func (s *APIServer) bulkRevokePermissions(c *gin.Context) {
 	failures := []bulkFailure{}
 	for _, id := range req.IDs {
 		perm, _ := s.store.GetPermission(ctx, id)
+		fromRole := s.grantFromAccessRole(c, perm)
 		if err := s.authService.RevokePermission(ctx, id); err != nil {
 			msg := "could not revoke"
 			if errors.Is(err, database.ErrNotFound) {
@@ -138,6 +139,7 @@ func (s *APIServer) bulkRevokePermissions(c *gin.Context) {
 		s.recordAudit(c, "permission.revoke", "permission:"+id, map[string]interface{}{"bulk": true})
 		if perm != nil {
 			s.kubeGrantChanged(perm.MachineID, perm.AccessType)
+			s.afterGrantRevoked(c, perm, fromRole)
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"revoked": revoked, "failed": failures})

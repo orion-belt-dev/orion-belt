@@ -130,7 +130,10 @@ func (s *secStore) GetAPIKeyByHash(_ context.Context, hash string) (*common.APIK
 }
 
 func (s *secStore) UpdateAPIKeyLastUsed(context.Context, string, time.Time) error { return nil }
-func (s *secStore) CreateAuditLog(context.Context, *common.AuditLog) error         { return nil }
+func (s *secStore) CreateAuditLog(context.Context, *common.AuditLog) error        { return nil }
+
+// No access roles exist in these tests.
+func (s *secStore) ListAccessRoleUserIDs(context.Context) ([]string, error) { return nil, nil }
 
 func (s *secStore) ListUserPermissions(_ context.Context, userID string) ([]*common.Permission, error) {
 	var out []*common.Permission

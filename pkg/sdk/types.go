@@ -107,6 +107,13 @@ type AccessExplanation = common.AccessExplanation
 // AccessLink is one relationship considered for an access decision.
 type AccessLink = common.AccessLink
 
+// AnomalySettings are the anomaly detector's thresholds.
+type AnomalySettings = common.AnomalySettings
+
+// AnomalyPreview compares the flags of the settings in force with proposed
+// ones over recent sessions.
+type AnomalyPreview = common.AnomalyPreview
+
 // RiskPolicy routes access requests by risk: auto-approve or escalate.
 type RiskPolicy = common.RiskPolicy
 
@@ -153,6 +160,42 @@ type IdPGroupMappingInput struct {
 	Group string    `json:"group"`
 	Role  string    `json:"role,omitempty"`
 	Grant *IdPGrant `json:"grant,omitempty"`
+	// AccessRoleID assigns members an access role.
+	AccessRoleID string `json:"access_role_id,omitempty"`
+}
+
+// AccessRole is a named bundle of machine grants assigned to users.
+type AccessRole = common.AccessRole
+
+// AccessRoleMember is one assignment of an access role to a user.
+type AccessRoleMember = common.AccessRoleMember
+
+// AccessRoleInput creates or replaces an access role.
+type AccessRoleInput struct {
+	Name        string     `json:"name"`
+	Description string     `json:"description,omitempty"`
+	Grants      []IdPGrant `json:"grants"`
+}
+
+// CommandRule allows or denies commands on a machine or on machines with
+// given tags.
+type CommandRule = common.CommandRule
+
+// CommandRuleInput creates or replaces a command rule. Set exactly one of
+// MachineID and MachineTags, and at least one allow or deny pattern.
+type CommandRuleInput struct {
+	Name        string            `json:"name"`
+	MachineID   string            `json:"machine_id,omitempty"`
+	MachineTags map[string]string `json:"machine_tags,omitempty"`
+	Allow       []string          `json:"allow,omitempty"`
+	Deny        []string          `json:"deny,omitempty"`
+}
+
+// CommandCheck is what the command rules would decide for one command.
+type CommandCheck struct {
+	Allowed bool     `json:"allowed"`
+	Reason  string   `json:"reason,omitempty"`
+	RuleIDs []string `json:"rule_ids,omitempty"`
 }
 
 // RiskDecision is how the risk policy routed one request.

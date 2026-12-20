@@ -164,13 +164,14 @@ auth:
 
 #### Mapping groups to roles and grants
 
-A group mapping gives members of a provider group a role, a machine grant, or
-both. Manage mappings under **Users > Single sign-on groups** or with
-`oadmin idp-mappings`:
+A group mapping gives members of a provider group a role, a machine grant,
+an [access role](ACCESS_ROLES.md), or several of these. Manage mappings under
+**Users > Single sign-on groups** or with `oadmin idp-mappings`:
 
 ```bash
 oadmin idp-mappings create --group prod-dba --role operator
 oadmin idp-mappings create --group prod-dba --tag env=prod --access ssh --remote-user postgres
+oadmin idp-mappings create --group dba --access-role <role-id>
 oadmin idp-mappings list
 ```
 
@@ -190,16 +191,51 @@ oadmin idp-mappings list
 - Only admins can change mappings, since a mapping can give the admin role.
   Operators can list them.
 - Each change is audited: `idp.mapping.create|update|delete` for the mapping,
-  and `idp.grant.add`, `idp.grant.update`, `idp.grant.revoke` and
-  `idp.role.change` for what it did to each user, with the trigger and the
-  groups.
-- Removals are seen at the next sign-in or mapping change. Orion Belt does not
-  poll the provider, so someone removed from a group keeps the mapped access
-  until one of those happens: remove the user in Orion Belt for an immediate
-  cut-off.
+  and `idp.grant.add`, `idp.grant.update`, `idp.grant.revoke`,
+  `idp.role.change`, `idp.access_role.add` and `idp.access_role.remove` for
+  what it did to each user, with the trigger and the groups.
+- Without polling, removals are seen at the next sign-in or mapping change,
+  so someone removed from a group keeps the mapped access until one of those
+  happens. Turn on polling (below) to read groups between sign-ins, or remove
+  the user in Orion Belt for an immediate cut-off.
 - If a sign-in's group sync fails (for example the database is unreachable),
   the sign-in is refused rather than letting someone in with access the
   provider may have withdrawn.
+
+#### Reading groups between sign-ins
+
+With `poll_interval` set, the server reads each user's groups from the
+provider on that interval and applies the mappings as a sign-in would:
+
+```yaml
+auth:
+  oidc:
+    # …
+    poll_interval: 15m                  # at least 1m
+    refresh_token_key: "…"              # 32-byte key or a passphrase; keep it with the other secrets
+```
+
+- The offline_access scope is requested, and the refresh token from each
+  sign-in is stored encrypted with `refresh_token_key`. Users who signed in
+  before polling was turned on are polled from their next sign-in. If the
+  provider issues no refresh token, the server logs a warning and that user
+  is read only at sign-in.
+- Each round refreshes the token and reads the groups claim from the new ID
+  token, or from the userinfo endpoint when the provider sends no ID token.
+  A provider that rotates refresh tokens is supported. If the response
+  carries no groups claim at all, nothing is changed for that user.
+- If the provider refuses the refresh token (`invalid_grant`, for example
+  after the account is disabled or its sessions revoked), the user loses
+  every role, grant and access role the mappings gave, as if they had signed
+  in with no groups, and the token is deleted. Signing in again restores
+  whatever the groups then justify. The same happens if the token's subject
+  has changed, or if the stored token cannot be decrypted because
+  `refresh_token_key` changed.
+- If the provider cannot be reached, nothing is changed and the round is
+  tried again at the next interval.
+- With several server replicas, one runs each round. Changes are audited
+  like sign-in changes, with the trigger `idp.poll`. A revoke is also
+  audited as `idp.poll.revoked` with its reason.
 
 ### Start the service
 

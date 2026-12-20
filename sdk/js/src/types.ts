@@ -215,6 +215,36 @@ export type RiskPolicy = {
   updated_by?: string;
 };
 
+export type AnomalySettings = {
+  first_access_enabled?: boolean;
+  /** Lowest machine sensitivity that counts for first access: medium or high. */
+  first_access_min_sensitivity?: 'medium' | 'high';
+  off_hours_enabled?: boolean;
+  history_limit?: number;
+  min_history?: number;
+  hour_tolerance?: number;
+  updated_at?: string;
+  updated_by?: string;
+};
+
+export type AnomalyPreviewChange = {
+  session_id: string;
+  user_id: string;
+  machine_id: string;
+  start_time: string;
+  current: string[];
+  proposed: string[];
+};
+
+export type AnomalyPreview = {
+  sessions_checked: number;
+  /** Flags raised, by kind, under the settings in force and the proposed ones. */
+  current: Record<string, number>;
+  proposed: Record<string, number>;
+  changes: AnomalyPreviewChange[];
+  changes_truncated: boolean;
+};
+
 export type TicketPolicy = {
   required?: boolean;
   /** Regular expression the whole reference must match. */
@@ -266,12 +296,60 @@ export type IdPGrant = {
   remote_users?: string[];
 };
 
+export type CommandRuleInput = {
+  name: string;
+  /** Exactly one of machine_id and machine_tags is set. */
+  machine_id?: string;
+  machine_tags?: Record<string, string>;
+  /** Command patterns; "*" matches anything. At least one pattern is set. */
+  allow?: string[];
+  deny?: string[];
+};
+
+export type CommandRule = CommandRuleInput & {
+  id: string;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CommandCheck = {
+  allowed: boolean;
+  reason?: string;
+  rule_ids?: string[];
+};
+
+export type AccessRoleInput = {
+  name: string;
+  description?: string;
+  /** Machine grants, each with machine_id or machine_tags. At least one. */
+  grants: IdPGrant[];
+};
+
+export type AccessRoleMember = {
+  role_id: string;
+  user_id: string;
+  /** "direct", or "idp" when a single sign-on group mapping gives it. */
+  source: 'direct' | 'idp';
+  assigned_by?: string;
+  assigned_at: string;
+};
+
+export type AccessRole = AccessRoleInput & {
+  id: string;
+  members: AccessRoleMember[];
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type IdPGroupMappingInput = {
   /** Group name as the provider's groups claim lists it. */
   group: string;
-  /** Set role, grant, or both. */
+  /** Set any of role, grant and access_role_id. */
   role?: string;
   grant?: IdPGrant;
+  access_role_id?: string;
 };
 
 export type IdPGroupMapping = {
@@ -279,6 +357,7 @@ export type IdPGroupMapping = {
   group: string;
   role?: string;
   grant?: IdPGrant;
+  access_role_id?: string;
   created_by?: string;
   created_at: string;
   updated_at: string;

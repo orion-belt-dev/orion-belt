@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { IdPGrant, IdPGroupMapping, Machine } from "../lib/types";
+import type { AccessRole, IdPGrant, IdPGroupMapping, Machine } from "../lib/types";
 import { shortId } from "../lib/format";
 import { useToast } from "./Toast";
 
@@ -15,6 +15,7 @@ type Draft = {
   id?: string;
   group: string;
   role: string;
+  accessRoleId: string;
   withGrant: boolean;
   by: "machine" | "tags";
   machineId: string;
@@ -26,6 +27,7 @@ type Draft = {
 const emptyDraft = (): Draft => ({
   group: "",
   role: "",
+  accessRoleId: "",
   withGrant: false,
   by: "machine",
   machineId: "",
@@ -63,6 +65,7 @@ function toDraft(m: IdPGroupMapping): Draft {
     id: m.id,
     group: m.group,
     role: m.role || "",
+    accessRoleId: m.access_role_id || "",
     withGrant: !!g,
     by: g?.machine_tags && Object.keys(g.machine_tags).length ? "tags" : "machine",
     machineId: g?.machine_id || "",
@@ -82,7 +85,7 @@ function toBody(d: Draft) {
       ...(d.by === "machine" ? { machine_id: d.machineId } : { machine_tags: parseTags(d.tags) }),
     };
   }
-  return { group: d.group.trim(), role: d.role || undefined, grant };
+  return { group: d.group.trim(), role: d.role || undefined, grant, access_role_id: d.accessRoleId || undefined };
 }
 
 /**
@@ -105,6 +108,11 @@ export function IdPGroupMappingsCard({ canEdit }: { canEdit: boolean }) {
     queryFn: () => api<IdPGroupMapping[]>("/admin/idp-group-mappings"),
   });
   const machines = useQuery({ queryKey: ["machines"], queryFn: () => api<Machine[]>("/machines") });
+  const accessRoles = useQuery({ queryKey: ["access-roles"], queryFn: () => api<AccessRole[]>("/admin/access-roles") });
+  const accessRoleName = useMemo(() => {
+    const map = new Map((accessRoles.data || []).map((r) => [r.id, r.name]));
+    return (id: string) => map.get(id) || shortId(id);
+  }, [accessRoles.data]);
   const machineName = useMemo(() => {
     const map = new Map((machines.data || []).map((m) => [m.id, m.name]));
     return (id: string) => map.get(id) || shortId(id);
@@ -113,6 +121,7 @@ export function IdPGroupMappingsCard({ canEdit }: { canEdit: boolean }) {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["idp-group-mappings"] });
     void qc.invalidateQueries({ queryKey: ["users"] });
+    void qc.invalidateQueries({ queryKey: ["access-roles"] });
   };
 
   const save = useMutation({
@@ -147,8 +156,8 @@ export function IdPGroupMappingsCard({ canEdit }: { canEdit: boolean }) {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!draft.role && !draft.withGrant) {
-      toast("Choose a role, a machine grant, or both", "err");
+    if (!draft.role && !draft.withGrant && !draft.accessRoleId) {
+      toast("Choose a role, an access role, a machine grant, or several", "err");
       return;
     }
     save.mutate(draft);
@@ -169,7 +178,7 @@ export function IdPGroupMappingsCard({ canEdit }: { canEdit: boolean }) {
         Single sign-on groups
       </h2>
       <p className="muted" style={{ marginTop: 0 }}>
-        Give members of an identity provider group a role, access to machines, or both. Access is applied at each
+        Give members of an identity provider group a role, an access role, access to machines, or several of these. Access is applied at each
         single sign-on and removed when the provider stops listing the group. A mapping raises a role but only lowers
         one it gave; roles and grants set by hand are left alone.
       </p>
@@ -193,6 +202,7 @@ export function IdPGroupMappingsCard({ canEdit }: { canEdit: boolean }) {
                 <th>Group</th>
                 <th>Role</th>
                 <th>Machine access</th>
+                <th>Access role</th>
                 {canEdit ? (
                   <th>
                     <span className="sr-only">Actions</span>
@@ -206,6 +216,7 @@ export function IdPGroupMappingsCard({ canEdit }: { canEdit: boolean }) {
                   <td className="mono">{m.group}</td>
                   <td>{m.role || "Unchanged"}</td>
                   <td className="mono">{describeGrant(m.grant)}</td>
+                  <td>{m.access_role_id ? accessRoleName(m.access_role_id) : "None"}</td>
                   {canEdit ? (
                     <td>
                       <div className="row" style={{ gap: "0.4rem" }}>
@@ -278,6 +289,27 @@ export function IdPGroupMappingsCard({ canEdit }: { canEdit: boolean }) {
                   </option>
                 ))}
               </select>
+            </div>
+            <div>
+              <label className="field" htmlFor="idp-access-role">
+                Access role
+              </label>
+              <select
+                id="idp-access-role"
+                value={draft.accessRoleId}
+                onChange={(e) => setDraft((d) => ({ ...d, accessRoleId: e.target.value }))}
+                aria-describedby="idp-access-role-hint"
+              >
+                <option value="">None</option>
+                {(accessRoles.data || []).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              <p className="hint" id="idp-access-role-hint">
+                Defined under Permissions → Access roles.
+              </p>
             </div>
           </div>
 

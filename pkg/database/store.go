@@ -93,6 +93,11 @@ type Store interface {
 	GetRiskPolicy(ctx context.Context) (*common.RiskPolicy, error)
 	UpsertRiskPolicy(ctx context.Context, policy *common.RiskPolicy, updatedBy string) error
 
+	// Admin-set anomaly detector thresholds (singleton). Get returns nil,
+	// nil when none have been set.
+	GetAnomalySettings(ctx context.Context) (*common.AnomalySettings, error)
+	UpsertAnomalySettings(ctx context.Context, settings *common.AnomalySettings, updatedBy string) error
+
 	// Admin-set rules for ticket references on access requests (singleton).
 	// Get returns nil, nil when no policy has been set.
 	GetTicketPolicy(ctx context.Context) (*common.TicketPolicy, error)
@@ -108,6 +113,29 @@ type Store interface {
 	ListCapabilityVersions(ctx context.Context, id string) ([]*common.CapabilityVersion, error)
 	GetCapabilityVersion(ctx context.Context, id string, version int) (*common.CapabilityVersion, error)
 
+	// Command allow and deny rules, enforced on every command run on a
+	// machine they select.
+	ListCommandRules(ctx context.Context) ([]*common.CommandRule, error)
+	GetCommandRule(ctx context.Context, id string) (*common.CommandRule, error)
+	CreateCommandRule(ctx context.Context, r *common.CommandRule) error
+	UpdateCommandRule(ctx context.Context, r *common.CommandRule) error
+	DeleteCommandRule(ctx context.Context, id string) error
+
+	// Access roles: named bundles of grants, who holds each one, and which
+	// grants each role justifies.
+	ListAccessRoles(ctx context.Context) ([]*common.AccessRole, error)
+	GetAccessRole(ctx context.Context, id string) (*common.AccessRole, error)
+	CreateAccessRole(ctx context.Context, r *common.AccessRole) error
+	UpdateAccessRole(ctx context.Context, r *common.AccessRole) error
+	DeleteAccessRole(ctx context.Context, id string) error
+	ListUserAccessRoleMembers(ctx context.Context, userID string) ([]*common.AccessRoleMember, error)
+	ListAccessRoleUserIDs(ctx context.Context) ([]string, error)
+	AddAccessRoleMember(ctx context.Context, m *common.AccessRoleMember) error
+	RemoveAccessRoleMember(ctx context.Context, roleID, userID, source string) error
+	ListAccessRoleGrants(ctx context.Context, userID string) ([]*common.AccessRoleGrant, error)
+	LinkAccessRoleGrant(ctx context.Context, permissionID, roleID string) error
+	UnlinkAccessRoleGrant(ctx context.Context, permissionID, roleID string) error
+
 	// Identity-provider group mappings, the grants they made and what each
 	// user's last provider sign-in said.
 	ListIdPGroupMappings(ctx context.Context) ([]*common.IdPGroupMapping, error)
@@ -121,6 +149,20 @@ type Store interface {
 	GetIdPUserSync(ctx context.Context, userID string) (*common.IdPUserSync, error)
 	PutIdPUserSync(ctx context.Context, sync *common.IdPUserSync) error
 	ListIdPUserSyncs(ctx context.Context) ([]*common.IdPUserSync, error)
+
+	// Sealed provider refresh tokens for the group poll.
+	PutIdPRefreshToken(ctx context.Context, t *common.IdPRefreshToken) error
+	ListIdPRefreshTokens(ctx context.Context) ([]*common.IdPRefreshToken, error)
+	// UpdateIdPRefreshToken stores the poll's result for the version it
+	// read: sealed replaces the token unless nil. It reports false, changing
+	// nothing, when a sign-in wrote a newer version meanwhile.
+	UpdateIdPRefreshToken(ctx context.Context, userID string, version int64, sealed []byte, polledAt time.Time) (bool, error)
+	// DeleteIdPRefreshToken deletes the version read; false when it changed.
+	DeleteIdPRefreshToken(ctx context.Context, userID string, version int64) (bool, error)
+	// WithIdPPollLock runs fn while holding a lock shared by every replica,
+	// so one poll round runs at a time. ran is false when another replica
+	// holds it.
+	WithIdPPollLock(ctx context.Context, fn func(context.Context) error) (ran bool, err error)
 
 	// Admin-set boundary that user preferences are resolved within (singleton).
 	GetNotificationPolicy(ctx context.Context) (*common.NotificationPolicy, error)

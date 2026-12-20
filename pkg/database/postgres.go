@@ -308,6 +308,10 @@ func (s *PostgresStore) Migrate(ctx context.Context) error {
 	}
 	migrations = append(migrations, capabilityMigrations...)
 	migrations = append(migrations, idpMigrations...)
+	migrations = append(migrations, accessRoleMigrations...)
+	migrations = append(migrations, anomalyMigrations...)
+	migrations = append(migrations, commandMigrations...)
+	migrations = append(migrations, idpPollMigrations...)
 
 	for _, migration := range migrations {
 		if _, err := s.db.ExecContext(ctx, migration); err != nil {

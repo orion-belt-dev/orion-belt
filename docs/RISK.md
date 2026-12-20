@@ -70,8 +70,37 @@ Each flag names the signal that raised it, so a reviewer can act on it.
 
 | Kind | Raised when |
 |---|---|
-| `first_time_access` | A user opens their first session on a machine whose sensitivity is `high`. That includes untagged PCI-in-scope machines. |
+| `first_time_access` | A user opens their first session on a machine whose sensitivity is `high` (or `medium` and above, if configured). That includes untagged PCI-in-scope machines. |
 | `off_hours` | A session starts outside every UTC hour, give or take one hour, in which the user started a session before. It is only judged once the user has 10 earlier sessions. |
+
+The numbers above are the default thresholds. Admins can change them; the
+detector reads them when each session starts, so a change applies to the
+next session without a restart:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `first_access_enabled` | `true` | Raise `first_time_access` flags. |
+| `first_access_min_sensitivity` | `high` | `medium` or `high`: the lowest sensitivity that counts. |
+| `off_hours_enabled` | `true` | Raise `off_hours` flags. |
+| `history_limit` | 500 | How many of the user's past sessions are read (1-5000). |
+| `min_history` | 10 | Past sessions needed before off-hours is judged. |
+| `hour_tolerance` | 1 | Hours either side of the usual ones that are not flagged (0-6). |
+
+Check what a change would do before saving it. The preview replays the latest
+200 sessions under the thresholds in force and under the new ones, and lists
+the sessions whose flags differ:
+
+```sh
+oadmin anomaly-settings show --json > anomaly.json
+# edit anomaly.json
+oadmin anomaly-settings set --file anomaly.json --preview
+oadmin anomaly-settings set --file anomaly.json
+```
+
+In the console the same editor is under **Audit → Anomaly thresholds**.
+Operators can read and preview the thresholds; only admins can save them.
+Each change is audited as `anomaly_settings.update` with the values before
+and after.
 
 Both SSH sessions through the gateway and console terminals are checked when
 they start. Flags are written to the audit log as `anomaly.<kind>` and listed

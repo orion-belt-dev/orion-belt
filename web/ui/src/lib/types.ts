@@ -70,11 +70,31 @@ export type IdPGrant = {
   remote_users?: string[];
 };
 
+export type AccessRoleMember = {
+  role_id: string;
+  user_id: string;
+  source: "direct" | "idp";
+  assigned_by?: string;
+  assigned_at: string;
+};
+
+export type AccessRole = {
+  id: string;
+  name: string;
+  description?: string;
+  grants: IdPGrant[];
+  members: AccessRoleMember[];
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type IdPGroupMapping = {
   id: string;
   group: string;
   role?: string;
   grant?: IdPGrant;
+  access_role_id?: string;
   created_by?: string;
   created_at: string;
   updated_at: string;
@@ -99,6 +119,39 @@ export type CapabilityVersion = Omit<CapabilityDefinition, "id" | "archived_at" 
 };
 
 // Whether access requests must name a change ticket, and how to link one.
+export type AnomalySettings = {
+  first_access_enabled?: boolean;
+  first_access_min_sensitivity?: "medium" | "high";
+  off_hours_enabled?: boolean;
+  history_limit?: number;
+  min_history?: number;
+  hour_tolerance?: number;
+  updated_at?: string;
+  updated_by?: string;
+};
+
+export type AnomalyPreview = {
+  sessions_checked: number;
+  current: Record<string, number>;
+  proposed: Record<string, number>;
+  changes: { session_id: string; user_id: string; machine_id: string; start_time: string; current: string[]; proposed: string[] }[];
+  changes_truncated: boolean;
+};
+
+export type CommandRule = {
+  id: string;
+  name: string;
+  machine_id?: string;
+  machine_tags?: Record<string, string>;
+  allow?: string[];
+  deny?: string[];
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CommandCheck = { allowed: boolean; reason?: string; rule_ids?: string[] };
+
 export type TicketPolicy = {
   required?: boolean;
   pattern?: string;

@@ -18,6 +18,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gin-gonic/gin"
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
+	"github.com/orion-belt-dev/orion-belt/pkg/cryptutil"
 	"github.com/orion-belt-dev/orion-belt/pkg/database"
 	"golang.org/x/oauth2"
 )
@@ -64,7 +65,11 @@ type oidcLogin struct {
 	cfg    common.OIDCConfig
 	secure bool
 
+	// tokens seals stored refresh tokens; nil when polling is off.
+	tokens *cryptutil.Envelope
+
 	mu         sync.Mutex
+	provider   *oidc.Provider
 	verifier   *oidc.IDTokenVerifier
 	oauth      *oauth2.Config
 	lastFailed time.Time
@@ -110,9 +115,26 @@ func newOIDCLogin(cfg common.OIDCConfig) (*oidcLogin, error) {
 	if err := normalizeProvision(&cfg.Provision); err != nil {
 		return nil, err
 	}
+	var tokens *cryptutil.Envelope
+	if cfg.PollInterval != 0 {
+		if cfg.PollInterval < minIdPPollInterval {
+			return nil, fmt.Errorf("auth.oidc.poll_interval must be at least %s", minIdPPollInterval)
+		}
+		if strings.TrimSpace(cfg.RefreshTokenKey) == "" {
+			return nil, errors.New("auth.oidc.refresh_token_key is required with poll_interval")
+		}
+		var err error
+		if tokens, err = cryptutil.NewEnvelope(cfg.RefreshTokenKey); err != nil {
+			return nil, fmt.Errorf("auth.oidc.refresh_token_key: %w", err)
+		}
+		if !slices.Contains(cfg.Scopes, oidc.ScopeOfflineAccess) {
+			cfg.Scopes = append(slices.Clone(cfg.Scopes), oidc.ScopeOfflineAccess)
+		}
+	}
 	return &oidcLogin{
 		cfg:     cfg,
 		secure:  redirect.Scheme == "https",
+		tokens:  tokens,
 		pending: make(map[string]oidcPending),
 	}, nil
 }
@@ -157,6 +179,7 @@ func (o *oidcLogin) client(ctx context.Context) (*oidc.IDTokenVerifier, *oauth2.
 		o.lastFailed = time.Now()
 		return nil, nil, err
 	}
+	o.provider = provider
 	o.verifier = provider.Verifier(&oidc.Config{ClientID: o.cfg.ClientID})
 	o.oauth = &oauth2.Config{
 		ClientID:     o.cfg.ClientID,
@@ -393,6 +416,7 @@ func (s *APIServer) oidcCallback(c *gin.Context) {
 		ssoRedirect(c, ssoErrUnavailable)
 		return
 	}
+	s.keepRefreshToken(c, user, idToken, token)
 	bootstrap, _, err := s.bootstrap.Issue(user.ID)
 	if err != nil {
 		s.fail(c, err)
