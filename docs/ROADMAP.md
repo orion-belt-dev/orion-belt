@@ -2,8 +2,8 @@
 
 ## Current Status
 
-**Version:** v1.7.0
-**Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags, OIDC console sign-in, SIEM forwarding, change tickets and capability definitions. IdP group mapping, the secrets vault and the database gateway are next.
+**Version:** v1.8.0
+**Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags, OIDC console sign-in with provisioning, group mappings and a group poll, access roles, command rules, SIEM forwarding, change tickets and capability definitions. SAML/LDAP, the secrets vault, OPA and the database gateway are next.
 
 ## Unreleased on `master`
 
@@ -21,6 +21,7 @@ Nothing yet.
 | v1.5.1 | Server package installs on Fedora Atomic and CoreOS (rpm-ostree) (#193) |
 | v1.6.0 | Add agent onboards Kubernetes clusters and RDP/VNC relays (#195, #198), notification settings rework (#197), readable PDF compliance reports (#194) |
 | v1.7.0 | OIDC console sign-in (#11), SIEM forwarding (#51), change tickets with Jira (#52), capability definitions (#55) |
+| v1.8.0 | SSO provisioning and IdP group mappings (#14, #15, PR #211), group poll with stored refresh tokens (#16), access roles on top of ReBAC grants (#43), command rules for exec requests and shells (#44), anomaly thresholds edited live with a preview (part of #46), `APIError.Kind` in the SDKs (PR #220) |
 
 ## Open work
 
@@ -30,11 +31,9 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 
 | Issue | Size | Notes |
 |-------|------|-------|
-| #16 de-provisioning: background poll | S–M | Removal at sign-in and on mapping changes shipped; a poll needs stored refresh tokens or a provider directory API |
 | #12 SAML login, #13 LDAP/AD sync | L | Independent of OIDC; need an IdP in the test lab |
 | #20 Secrets vault: storage | L | Reuses the recording AES-256-GCM approach; unblocks #21–#28 |
 | #42 OPA policy integration | L | Unblocks #46 and #56 |
-| #43 RBAC-on-ReBAC | M | Schema change |
 | #58 Relationship graph explorer | L | Builds on `/access/explain` |
 | #19 HA / DB replicas for the auth path | L | |
 | #30 Cloud privilege broker (AWS/Azure/GCP) | L | Needs cloud test accounts |
@@ -43,7 +42,6 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 
 ### Needs a design decision
 
-- #44 In-session command filtering: enforcing allow/deny lists inside an interactive PTY without a check-then-execute race is not reliable; scoping it to `exec` requests is.
 - #63 Workflow automation rules: scope not defined yet.
 
 ### Blocked
@@ -53,8 +51,8 @@ Open issues grouped by what they wait on. "Ready" means nothing else has to land
 | #21 credential injection, #22 scoped retrieval, #23–#25 rotation, #26 rotation failures, #27 Vault backend, #28 secret audit log | #20 |
 | #31 Cloud broker JIT workflow | #30 |
 | #35 query policy, #36 SQL audit log | #34 |
-| #46 Policy authoring UI | #42 |
-| #56 Capability-based access request | #42, #43 |
+| #46 Policy authoring UI: thresholds are editable in v1.8.0; policies wait on OPA | #42 |
+| #56 Capability-based access request | #42 |
 
 ### Not tracked as issues
 
@@ -266,9 +264,9 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 - [ ] HA / DB replicas
 - [x] JIT access (TTL, `access_type`, reject notify, stale expiry)
 - [x] Risk-based policies ([RISK.md](RISK.md), #40, #41)
-- [ ] RBAC next to ReBAC
+- [x] RBAC next to ReBAC: access roles ([ACCESS_ROLES.md](ACCESS_ROLES.md), #43)
 - [x] Live session watch
-- [ ] Command filtering
+- [x] Command filtering for exec requests ([COMMAND_RULES.md](COMMAND_RULES.md), #44)
 - [ ] SAML / LDAP
 - [x] SIEM hooks ([PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md#siem-forwarding), #51)
 - [x] Ticketing hooks: ticket policy and Jira ([PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md#change-tickets-and-jira), #52); ServiceNow not yet
@@ -344,7 +342,8 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 * **v1.5:** Python and TypeScript SDKs, agent remote management, permission editor, standardised API errors, AGPL-3.0-only, SLSA provenance
 * **v1.6:** Add agent for Kubernetes clusters and remote desktops, notification settings, readable PDF reports
 * **v1.7:** OIDC console sign-in, SIEM forwarding, change tickets with Jira, capability definitions
-* **Later:** IdP group mapping, SAML/LDAP, secrets vault, database gateway, HA, OPA — see [Open work](#open-work)
+* **v1.8:** SSO provisioning, group mappings and group poll, access roles, command rules, live anomaly thresholds
+* **Later:** SAML/LDAP, secrets vault, database gateway, HA, OPA — see [Open work](#open-work)
 
 ---
 
@@ -352,7 +351,7 @@ Notes: [V1_RELEASE_CRITERIA.md](V1_RELEASE_CRITERIA.md), [API_STABILITY.md](API_
 
 Helpful directions right now:
 
-- IdP group mapping and provisioning on top of OIDC sign-in (#14–#16)
+- SAML login and LDAP/AD sync (#12, #13)
 - Secrets vault (#20)
 - ServiceNow ticketing on top of the ticket policy (#52 shipped Jira)
 - Relationship graph explorer (#58)
@@ -363,5 +362,5 @@ Helpful directions right now:
 
 Tags and merged PRs are the history. **v1.0.0** is the first release we call stable SSH PAM (API notes + ops docs + smoke). Open GitHub issues (FR-x.y) are the source of truth for planned work; this file summarises them.
 
-**Last updated:** 2026-12-05  
+**Last updated:** 2026-12-20  
 **Maintainer:** Mohamed Zrouga ([@zrougamed](https://github.com/zrougamed))
