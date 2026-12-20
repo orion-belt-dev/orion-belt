@@ -2,11 +2,68 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://orion-belt.dev/blog</id>
     <title>Orion Belt Blog</title>
-    <updated>2026-12-05T18:00:00.000Z</updated>
+    <updated>2026-12-20T18:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://orion-belt.dev/blog"/>
     <subtitle>Orion Belt Blog</subtitle>
     <icon>https://orion-belt.dev/favicon.ico</icon>
+    <entry>
+        <title type="html"><![CDATA[Orion Belt 1.8 — groups from your identity provider, access roles and command rules]]></title>
+        <id>https://orion-belt.dev/blog/orion-belt-v1-8</id>
+        <link href="https://orion-belt.dev/blog/orion-belt-v1-8"/>
+        <updated>2026-12-20T18:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Orion Belt 1.8 creates accounts and maps identity provider groups to roles and access, reads groups again on a poll, bundles machine grants into access roles, limits commands per machine, and lets admins tune anomaly thresholds with a preview.]]></summary>
+        <content type="html"><![CDATA[<p><strong>Orion Belt 1.8</strong> lets your identity provider decide who gets access, and
+narrows what that access allows once someone has it.</p>
+<!-- -->
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="accounts-and-access-from-your-identity-provider">Accounts and access from your identity provider<a href="https://orion-belt.dev/blog/orion-belt-v1-8#accounts-and-access-from-your-identity-provider" class="hash-link" aria-label="Direct link to Accounts and access from your identity provider" title="Direct link to Accounts and access from your identity provider" translate="no">​</a></h2>
+<p>Single sign-on in 1.7 matched provider logins to accounts that already
+existed. In 1.8 the gateway can create the account at the first sign-in, for
+people whose verified email domain or groups your rules allow, and refuse
+anyone in a denied group.</p>
+<p>Group mappings then turn provider groups into Orion Belt access: an account
+role, a grant on one machine or on every machine with some tags, or an
+access role. Mappings are applied at every sign-in. When a group stops
+listing someone, what only that group gave is revoked; roles and grants an
+admin set by hand are left alone.</p>
+<p>With <code>poll_interval</code> set, the gateway does not wait for the next sign-in. It
+keeps each user's refresh token, encrypted, and reads their groups again on
+that interval. If the provider refuses the token, for example because the
+account was disabled, everything the mappings gave is taken away. See
+<a class="" href="https://orion-belt.dev/docs/guides/single-sign-on">Single sign-on</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="access-roles">Access roles<a href="https://orion-belt.dev/blog/orion-belt-v1-8#access-roles" class="hash-link" aria-label="Direct link to Access roles" title="Direct link to Access roles" translate="no">​</a></h2>
+<p>An access role names a set of machine grants: "dba" might be SSH as
+<code>postgres</code> on every machine tagged <code>role=db</code>. Assign it to people, or give it
+to a provider group. Roles resolve to ordinary grants, so the gateway and
+OpenFGA check them like any other. Editing a role changes everyone's access
+at once, and a new machine with the right tags is covered as soon as it is
+added. See <a class="" href="https://orion-belt.dev/docs/guides/access-roles">Access roles</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="command-rules">Command rules<a href="https://orion-belt.dev/blog/orion-belt-v1-8#command-rules" class="hash-link" aria-label="Direct link to Command rules" title="Direct link to Command rules" translate="no">​</a></h2>
+<p>A grant does not have to mean a full shell. Command rules allow or deny
+commands on a machine or on tagged machines, and are checked at the gateway
+before anything reaches the agent:</p>
+<div class="language-sh codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-sh codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">oadmin command-rules create </span><span class="token parameter variable" style="color:#36acaa">--name</span><span class="token plain"> payments </span><span class="token parameter variable" style="color:#36acaa">--tag</span><span class="token plain"> </span><span class="token assign-left variable" style="color:#36acaa">role</span><span class="token operator" style="color:#393A34">=</span><span class="token plain">payments </span><span class="token punctuation" style="color:#393A34">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token parameter variable" style="color:#36acaa">--allow</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">"systemctl restart payments"</span><span class="token plain"> </span><span class="token parameter variable" style="color:#36acaa">--allow</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">"systemctl status *"</span><br></div></code></pre></div></div>
+<p>With an allow list, only matching commands run, and interactive shells and
+shell special characters are refused. Every refusal is audited. See
+<a class="" href="https://orion-belt.dev/docs/guides/command-rules">Command rules</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="anomaly-thresholds">Anomaly thresholds<a href="https://orion-belt.dev/blog/orion-belt-v1-8#anomaly-thresholds" class="hash-link" aria-label="Direct link to Anomaly thresholds" title="Direct link to Anomaly thresholds" translate="no">​</a></h2>
+<p>The first-access and off-hours flags had fixed thresholds. Admins can now
+change them from the console or <code>oadmin</code>, and preview the change first:
+the preview replays recent sessions and lists the flags that would appear or
+disappear. See <a class="" href="https://orion-belt.dev/docs/guides/risk-and-anomalies#thresholds">Risk, explain and anomalies</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="also-in-18">Also in 1.8<a href="https://orion-belt.dev/blog/orion-belt-v1-8#also-in-18" class="hash-link" aria-label="Direct link to Also in 1.8" title="Direct link to Also in 1.8" translate="no">​</a></h2>
+<p>The Python and TypeScript SDKs 1.3.0 cover the new routes, and the Go SDK's
+<code>APIError.Kind</code> gives the gateway's error code. The
+<a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.8.0" target="_blank" rel="noopener noreferrer" class="">release notes</a>
+list everything.</p>]]></content>
+        <author>
+            <name>Orion Belt</name>
+            <uri>https://orion-belt.dev</uri>
+        </author>
+        <category label="Security" term="Security"/>
+        <category label="PAM" term="PAM"/>
+        <category label="Self-hosted" term="Self-hosted"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Orion Belt 1.7 — single sign-on, change tickets and a SIEM feed]]></title>
         <id>https://orion-belt.dev/blog/orion-belt-v1-7</id>
@@ -1442,53 +1499,6 @@ write to. A gateway does this by design.</p>
         <category label="SSH" term="SSH"/>
         <category label="PAM" term="PAM"/>
         <category label="Teleport" term="Teleport"/>
-        <category label="Self-hosted" term="Self-hosted"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Orion Belt v1.0 — self-hosted SSH PAM gateway is stable]]></title>
-        <id>https://orion-belt.dev/blog/welcome-orion-belt-v1</id>
-        <link href="https://orion-belt.dev/blog/welcome-orion-belt-v1"/>
-        <updated>2026-07-16T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Orion Belt v1.0 is released — self-hosted SSH access gateway with reverse agents, session recording, JIT, MFA, and ReBAC. Try the 10-minute path and join early operators.]]></summary>
-        <content type="html"><![CDATA[<p><strong>Orion Belt v1.0</strong> is out: a stable, self-hosted <strong>SSH access gateway with PAM workflows</strong>. Reverse agents, session recording, live watch, JIT approvals, MFA/WebAuthn, ReBAC, optional SSH CA, Linux packages, and a web console — without a SaaS dependency.</p>
-<!-- -->
-<p>This is the release note for operators who have been waiting for a version line we are willing to call production-shaped for the SSH slice.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-v10-means-here">What “v1.0” means here<a href="https://orion-belt.dev/blog/welcome-orion-belt-v1#what-v10-means-here" class="hash-link" aria-label="Direct link to What “v1.0” means here" title="Direct link to What “v1.0” means here" translate="no">​</a></h2>
-<ul>
-<li class="">SSH proxy / bastion path we will not casually break</li>
-<li class="">Documented Docker quickstart and package installs</li>
-<li class="">Recording + live watch on the gateway path</li>
-<li class="">JIT + ChatOps approvals</li>
-<li class="">MFA options for the console</li>
-<li class="">ReBAC (optional OpenFGA)</li>
-<li class="">Optional SSH CA</li>
-<li class="">OpenAPI + observability docs in the main repo</li>
-</ul>
-<p>Still on the roadmap (not pretend-done): OIDC, HA, additional protocols. Honesty &gt; checkbox theater — <a class="" href="https://orion-belt.dev/blog/lessons-building-self-hosted-pam">lessons</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="positioning">Positioning<a href="https://orion-belt.dev/blog/welcome-orion-belt-v1#positioning" class="hash-link" aria-label="Direct link to Positioning" title="Direct link to Positioning" translate="no">​</a></h2>
-<p>Teleport-like SSH access control — <strong>without</strong> opening inbound ports on every host or adopting a large platform.</p>
-<p>Compare: <a class="" href="https://orion-belt.dev/blog/orion-belt-vs-teleport">Orion Belt vs Teleport</a>. Landscape: <a class="" href="https://orion-belt.dev/blog/open-source-pam-landscape">open-source PAM guide</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="try-it-in-about-ten-minutes">Try it in about ten minutes<a href="https://orion-belt.dev/blog/welcome-orion-belt-v1#try-it-in-about-ten-minutes" class="hash-link" aria-label="Direct link to Try it in about ten minutes" title="Direct link to Try it in about ten minutes" translate="no">​</a></h2>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token function" style="color:#d73a49">git</span><span class="token plain"> clone https://github.com/orion-belt-dev/orion-belt.git</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token builtin class-name">cd</span><span class="token plain"> orion-belt</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">./scripts/docker-quickstart.sh</span><br></div></code></pre></div></div>
-<p>Then: <a class="" href="https://orion-belt.dev/docs/quickstart/try-in-10-minutes">Try Orion Belt in 10 minutes</a> through agent → SSH → Sessions playback.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="license">License<a href="https://orion-belt.dev/blog/welcome-orion-belt-v1#license" class="hash-link" aria-label="Direct link to License" title="Direct link to License" translate="no">​</a></h2>
-<div class="theme-admonition theme-admonition-info admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M7 2.3c3.14 0 5.7 2.56 5.7 5.7s-2.56 5.7-5.7 5.7A5.71 5.71 0 0 1 1.3 8c0-3.14 2.56-5.7 5.7-5.7zM7 1C3.14 1 0 4.14 0 8s3.14 7 7 7 7-3.14 7-7-3.14-7-7-7zm1 3H6v5h2V4zm0 6H6v2h2v-2z"></path></svg></span>Update, November 2026</div><div class="admonitionContent_BuS1"><p>Since 1.5.0, Orion Belt is open source under the GNU AGPL v3.0. See
-<a class="" href="https://orion-belt.dev/blog/orion-belt-agpl">Orion Belt is now AGPL v3.0</a>.</p></div></div>
-<p>At 1.0: Apache 2.0 + Commons Clause — free to self-host and use internally; you cannot sell Orion Belt as a product or substantially derived hosted service. <a class="" href="https://orion-belt.dev/blog/commons-clause-honesty">Plain-language FAQ</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="join-early-operators">Join early operators<a href="https://orion-belt.dev/blog/welcome-orion-belt-v1#join-early-operators" class="hash-link" aria-label="Direct link to Join early operators" title="Direct link to Join early operators" translate="no">​</a></h2>
-<p>We want deployments and sharp feedback more than vanity metrics. <a class="" href="https://orion-belt.dev/blog/looking-for-early-operators">Early operators call</a> · <a href="https://discord.gg/w62S8jxTHJ" target="_blank" rel="noopener noreferrer" class="">Discord</a> · <a href="https://github.com/orion-belt-dev/orion-belt/discussions" target="_blank" rel="noopener noreferrer" class="">Discussions</a></p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="links">Links<a href="https://orion-belt.dev/blog/welcome-orion-belt-v1#links" class="hash-link" aria-label="Direct link to Links" title="Direct link to Links" translate="no">​</a></h2>
-<ul>
-<li class=""><a href="https://orion-belt.dev/" target="_blank" rel="noopener noreferrer" class="">orion-belt.dev</a></li>
-<li class=""><a href="https://github.com/orion-belt-dev/orion-belt" target="_blank" rel="noopener noreferrer" class="">GitHub</a></li>
-<li class=""><a class="" href="https://orion-belt.dev/docs/introduction">Documentation</a></li>
-</ul>]]></content>
-        <author>
-            <name>Orion Belt</name>
-            <uri>https://orion-belt.dev</uri>
-        </author>
-        <category label="SSH" term="SSH"/>
-        <category label="PAM" term="PAM"/>
         <category label="Self-hosted" term="Self-hosted"/>
     </entry>
 </feed>
