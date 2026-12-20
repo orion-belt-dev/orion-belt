@@ -37,9 +37,9 @@ are never changed.`,
 				cliflags.MustPrintJSON(mappings)
 				return
 			}
-			t := cliflags.NewTable("ID", "GROUP", "ROLE", "GRANT")
+			t := cliflags.NewTable("ID", "GROUP", "ROLE", "GRANT", "ACCESS ROLE")
 			for _, m := range mappings {
-				t.Row(m.ID, m.Group, cliflags.OrDash(m.Role), describeIdPGrant(m.Grant))
+				t.Row(m.ID, m.Group, cliflags.OrDash(m.Role), describeIdPGrant(m.Grant), cliflags.OrDash(m.AccessRoleID))
 			}
 			t.Flush()
 		},
@@ -100,9 +100,9 @@ are never changed.`,
 }
 
 type mappingFlags struct {
-	group, role, machine, access string
-	tags                         map[string]string
-	remoteUsers                  []string
+	group, role, machine, access, accessRole string
+	tags                                     map[string]string
+	remoteUsers                              []string
 }
 
 func (f *mappingFlags) register(c *cobra.Command) {
@@ -112,11 +112,12 @@ func (f *mappingFlags) register(c *cobra.Command) {
 	c.Flags().StringToStringVar(&f.tags, "tag", nil, "grant access to every machine with these tags (key=value, repeatable)")
 	c.Flags().StringVar(&f.access, "access", "", "access type of the grant: ssh, scp, both, rdp, vnc or k8s")
 	c.Flags().StringSliceVar(&f.remoteUsers, "remote-user", nil, "remote login (or k8s namespace/role) the grant allows (repeatable)")
+	c.Flags().StringVar(&f.accessRole, "access-role", "", "access role ID to give members (see oadmin access-roles)")
 	_ = c.MarkFlagRequired("group")
 }
 
 func (f *mappingFlags) input() sdk.IdPGroupMappingInput {
-	in := sdk.IdPGroupMappingInput{Group: f.group, Role: f.role}
+	in := sdk.IdPGroupMappingInput{Group: f.group, Role: f.role, AccessRoleID: f.accessRole}
 	if f.machine != "" || len(f.tags) > 0 || f.access != "" || len(f.remoteUsers) > 0 {
 		in.Grant = &sdk.IdPGrant{MachineID: f.machine, MachineTags: f.tags, AccessType: f.access, RemoteUsers: f.remoteUsers}
 	}
@@ -132,6 +133,7 @@ func printIdPMapping(m *sdk.IdPGroupMapping, headline string) {
 	cliflags.Print("Group:   %s", m.Group)
 	cliflags.Print("Role:    %s", cliflags.OrDash(m.Role))
 	cliflags.Print("Grant:   %s", describeIdPGrant(m.Grant))
+	cliflags.Print("Access role: %s", cliflags.OrDash(m.AccessRoleID))
 }
 
 func describeIdPGrant(g *sdk.IdPGrant) string {

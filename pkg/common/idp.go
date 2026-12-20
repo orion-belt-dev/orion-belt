@@ -31,10 +31,12 @@ type IdPGroupMapping struct {
 	Role string `json:"role,omitempty"`
 	// Grant, when set, gives members access to a machine or to every
 	// machine carrying a set of tags.
-	Grant     *IdPGrant `json:"grant,omitempty"`
-	CreatedBy string    `json:"created_by,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Grant *IdPGrant `json:"grant,omitempty"`
+	// AccessRoleID, when set, assigns members that access role.
+	AccessRoleID string    `json:"access_role_id,omitempty"`
+	CreatedBy    string    `json:"created_by,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // IdPGrant is the machine access an IdP group mapping gives.
@@ -69,6 +71,7 @@ func (g *IdPGrant) Matches(m *Machine) bool {
 func (m *IdPGroupMapping) Normalize() {
 	m.Group = strings.TrimSpace(m.Group)
 	m.Role = strings.TrimSpace(m.Role)
+	m.AccessRoleID = strings.TrimSpace(m.AccessRoleID)
 	if m.Grant != nil {
 		m.Grant.MachineID = strings.TrimSpace(m.Grant.MachineID)
 		m.Grant.AccessType = strings.TrimSpace(m.Grant.AccessType)
@@ -100,8 +103,8 @@ func (m *IdPGroupMapping) Validate(validateTargets func(accessType string, remot
 	default:
 		return fmt.Errorf("unknown role %q (want admin, operator, auditor or user)", m.Role)
 	}
-	if m.Role == "" && m.Grant == nil {
-		return errors.New("set a role, a grant, or both")
+	if m.Role == "" && m.Grant == nil && m.AccessRoleID == "" {
+		return errors.New("set a role, a grant, an access role, or several")
 	}
 	if m.Grant != nil {
 		t := CapabilityTarget{
@@ -177,6 +180,19 @@ type IdPMappedGrant struct {
 
 // IdPUserSync is what the last sign-in through the provider said about a
 // user. Mapping changes are applied to every synced user from these groups.
+// IdPRefreshToken is the sealed provider refresh token kept for a user who
+// signed in with polling on, so their groups can be read again between
+// sign-ins. Version changes on every write; the poll only replaces or
+// deletes the version it read.
+type IdPRefreshToken struct {
+	UserID   string
+	Issuer   string
+	Subject  string
+	Sealed   []byte
+	Version  int64
+	PolledAt *time.Time
+}
+
 type IdPUserSync struct {
 	UserID string   `json:"user_id"`
 	Groups []string `json:"groups"`

@@ -44,12 +44,12 @@ var idpMigrations = []string{
 	)`,
 }
 
-const idpMappingColumns = `id, idp_group, role, grant_spec, COALESCE(created_by, ''), created_at, updated_at`
+const idpMappingColumns = `id, idp_group, role, grant_spec, COALESCE(access_role_id, ''), COALESCE(created_by, ''), created_at, updated_at`
 
 func scanIdPMapping(row interface{ Scan(...any) error }) (*common.IdPGroupMapping, error) {
 	m := &common.IdPGroupMapping{}
 	var grant []byte
-	if err := row.Scan(&m.ID, &m.Group, &m.Role, &grant, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt); err != nil {
+	if err := row.Scan(&m.ID, &m.Group, &m.Role, &grant, &m.AccessRoleID, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt); err != nil {
 		return nil, err
 	}
 	if len(grant) > 0 && string(grant) != "null" {
@@ -116,9 +116,9 @@ func (s *PostgresStore) CreateIdPGroupMapping(ctx context.Context, m *common.IdP
 	m.ID = uuid.New().String()
 	m.CreatedAt, m.UpdatedAt = now, now
 	_, err = s.db.ExecContext(ctx, `INSERT INTO idp_group_mappings
-		(id, idp_group, role, grant_spec, created_by, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $6)`,
-		m.ID, m.Group, m.Role, grant, nullableString(m.CreatedBy), now)
+		(id, idp_group, role, grant_spec, access_role_id, created_by, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
+		m.ID, m.Group, m.Role, grant, nullableString(m.AccessRoleID), nullableString(m.CreatedBy), now)
 	if err != nil {
 		return fmt.Errorf("create idp mapping: %w", err)
 	}
@@ -133,8 +133,8 @@ func (s *PostgresStore) UpdateIdPGroupMapping(ctx context.Context, m *common.IdP
 	}
 	m.UpdatedAt = time.Now().UTC()
 	res, err := s.db.ExecContext(ctx, `UPDATE idp_group_mappings
-		SET idp_group=$2, role=$3, grant_spec=$4, updated_at=$5 WHERE id=$1`,
-		m.ID, m.Group, m.Role, grant, m.UpdatedAt)
+		SET idp_group=$2, role=$3, grant_spec=$4, access_role_id=$5, updated_at=$6 WHERE id=$1`,
+		m.ID, m.Group, m.Role, grant, nullableString(m.AccessRoleID), m.UpdatedAt)
 	if err != nil {
 		return fmt.Errorf("update idp mapping: %w", err)
 	}

@@ -55,6 +55,11 @@ auth:
     #   allowed_domains: [example.com]
     #   allowed_groups: [orion-users]
     #   denied_groups: [contractors-suspended]
+    # Read users' groups again between sign-ins (minimum 1m). Requests the
+    # offline_access scope and stores each refresh token encrypted with
+    # refresh_token_key; a refused token removes the access mappings gave.
+    # poll_interval: 15m
+    # refresh_token_key: ""
   openfga:
     enabled: false
     api_url: "http://localhost:8081"

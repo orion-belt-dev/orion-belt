@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -253,6 +254,16 @@ type OIDCConfig struct {
 	// Provision creates a local user on the first sign-in of someone who
 	// has none.
 	Provision OIDCProvisionConfig `yaml:"provision,omitempty"`
+	// PollInterval, when set (at least 1m), reads each user's groups from
+	// the provider again on this interval between sign-ins, with the
+	// refresh token from their last sign-in, and applies the group mappings.
+	// The offline_access scope is requested for it. A user whose refresh
+	// token the provider refuses loses all access the mappings gave.
+	PollInterval time.Duration `yaml:"poll_interval,omitempty"`
+	// RefreshTokenKey encrypts the stored refresh tokens (32-byte key,
+	// base64 or raw 32 characters, or a passphrase). Required with
+	// PollInterval: refresh tokens are never stored in plain text.
+	RefreshTokenKey string `yaml:"refresh_token_key,omitempty"`
 }
 
 // OIDCProvisionConfig decides who gets an account on first sign-in. A user

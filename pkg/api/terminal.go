@@ -122,6 +122,11 @@ func (s *APIServer) terminalWS(c *gin.Context) {
 		c.JSON(http.StatusForbidden, body)
 		return
 	}
+	if d := common.CheckCommandRules(c.Request.Context(), s.store, m, "", true); !d.Allowed {
+		s.auditCommandDenied(c, uid, m, remoteUser, "", d)
+		c.JSON(http.StatusForbidden, gin.H{"error": "command refused", "reason": d.Reason})
+		return
+	}
 
 	if s.recorder == nil {
 		s.logger.Error("web terminal: recorder not configured; refusing session without audit trail")
@@ -305,13 +310,19 @@ except Exception as e:
   print(json.dumps({"error":str(e)})); sys.exit(1)
 print(json.dumps({"path":p,"entries":entries}))' %s`, shellQuote(path))
 	res, err := s.execOnMachine(c, machine, remoteUser, nil, cmd)
-	if err != nil {
+	// The ls fallback is for hosts without python3; a refused command would
+	// only be refused again.
+	if err != nil && !errors.Is(err, errExecDenied) {
 		res, err = s.execOnMachine(c, machine, remoteUser, nil, fmt.Sprintf("ls -la %s", shellQuote(path)))
 		if err != nil {
 			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"path": path, "raw": string(res.out)})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}
 	c.Data(http.StatusOK, "application/json", res.out)
@@ -460,6 +471,10 @@ func (s *APIServer) execOnMachine(c *gin.Context, machineName, remoteUser string
 	if err := s.authService.CheckPermissionWithRemoteUser(c.Request.Context(), userID.(string), m.ID, "ssh", remoteUser); err != nil {
 		return res, errExecDenied
 	}
+	if d := common.CheckCommandRules(c.Request.Context(), s.store, m, command, false); !d.Allowed {
+		s.auditCommandDenied(c, userID.(string), m, remoteUser, command, d)
+		return res, fmt.Errorf("%w: %s", errExecDenied, d.Reason)
+	}
 	channel, reqs, err := s.terminalBridge.OpenAgentSession(m.ID, remoteUser)
 	if err != nil {
 		return res, err
@@ -507,6 +522,14 @@ func (s *APIServer) execOnMachine(c *gin.Context, machineName, remoteUser string
 		return res, fmt.Errorf("sending data to the host: %w", writeErr)
 	}
 	return res, nil
+}
+
+// auditCommandDenied records a command or web terminal refused by the
+// command rules.
+func (s *APIServer) auditCommandDenied(c *gin.Context, userID string, m *common.Machine, remoteUser, command string, d common.CommandDecision) {
+	if err := s.store.CreateAuditLog(c.Request.Context(), common.NewCommandDeniedAudit(userID, m, remoteUser, command, "web", c.ClientIP(), d)); err != nil {
+		s.logger.Error("Failed to audit refused command on %s: %v", m.Name, err)
+	}
 }
 
 // auditFileOp records a file browser action on a machine, including failed

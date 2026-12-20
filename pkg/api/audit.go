@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
 )
@@ -15,14 +17,20 @@ func (s *APIServer) recordAudit(c *gin.Context, action, resource string, meta ma
 // recordAuditAs writes an audit entry attributed to uid, for public routes
 // where the caller is not in the request context.
 func (s *APIServer) recordAuditAs(c *gin.Context, uid, action, resource string, meta map[string]interface{}) {
+	s.recordAuditCtx(c.Request.Context(), c.ClientIP(), uid, action, resource, meta)
+}
+
+// recordAuditCtx is recordAuditAs for work that is not tied to a request,
+// such as a background sync; ip is empty then.
+func (s *APIServer) recordAuditCtx(ctx context.Context, ip, uid, action, resource string, meta map[string]interface{}) {
 	if s.store == nil {
 		return
 	}
 	if meta == nil {
 		meta = map[string]interface{}{}
 	}
-	entry := common.NewAuditLog(uid, action, resource, c.ClientIP(), meta)
-	if err := s.store.CreateAuditLog(c.Request.Context(), entry); err != nil && s.logger != nil {
+	entry := common.NewAuditLog(uid, action, resource, ip, meta)
+	if err := s.store.CreateAuditLog(ctx, entry); err != nil && s.logger != nil {
 		s.logger.Warn("audit log write failed: %v", err)
 	}
 }

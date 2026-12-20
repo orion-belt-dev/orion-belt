@@ -7,10 +7,12 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -33,10 +35,38 @@ type fakeIdP struct {
 	claims map[string]any
 	// tamper, when set, rewrites the ID token's claims after defaults.
 	tamper func(map[string]any)
+
+	// refresh holds the refresh tokens the provider accepts. One is issued
+	// when the authorize request asked for offline_access.
+	refresh map[string]bool
+	issued  int
+	// rotate issues a new refresh token on each refresh and retires the old.
+	rotate bool
+	// noRefreshIDToken leaves the ID token out of refresh responses, so
+	// claims come from the userinfo endpoint.
+	noRefreshIDToken bool
+	// refreshes counts refresh_token grants.
+	refreshes int
 }
 
 type fakeGrant struct {
 	nonce, challenge string
+	offline          bool
+}
+
+// newRefreshToken issues a refresh token; f.mu must be held.
+func (f *fakeIdP) newRefreshToken() string {
+	f.issued++
+	rt := fmt.Sprintf("rt-%d", f.issued)
+	f.refresh[rt] = true
+	return rt
+}
+
+// revokeRefreshTokens makes the provider refuse every refresh token issued.
+func (f *fakeIdP) revokeRefreshTokens() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.refresh = map[string]bool{}
 }
 
 func newFakeIdP(t *testing.T) *fakeIdP {
@@ -44,13 +74,14 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeIdP{t: t, key: key, codes: map[string]fakeGrant{}, claims: map[string]any{}}
+	f := &fakeIdP{t: t, key: key, codes: map[string]fakeGrant{}, claims: map[string]any{}, refresh: map[string]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"issuer":                                f.srv.URL,
 			"authorization_endpoint":                f.srv.URL + "/authorize",
 			"token_endpoint":                        f.srv.URL + "/token",
+			"userinfo_endpoint":                     f.srv.URL + "/userinfo",
 			"jwks_uri":                              f.srv.URL + "/jwks",
 			"id_token_signing_alg_values_supported": []string{"RS256"},
 		})
@@ -62,8 +93,50 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 			"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
 		}}})
 	})
+	mux.HandleFunc("/userinfo", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer at" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		f.mu.Lock()
+		claims := map[string]any{"sub": "idp-sub-1"}
+		for k, v := range f.claims {
+			claims[k] = v
+		}
+		if f.tamper != nil {
+			f.tamper(claims)
+		}
+		f.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(claims)
+	})
 	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
+		if r.PostForm.Get("grant_type") == "refresh_token" {
+			f.mu.Lock()
+			f.refreshes++
+			rt := r.PostForm.Get("refresh_token")
+			if !f.refresh[rt] {
+				f.mu.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
+				return
+			}
+			resp := map[string]any{"access_token": "at", "token_type": "Bearer", "expires_in": 300}
+			if f.rotate {
+				delete(f.refresh, rt)
+				resp["refresh_token"] = f.newRefreshToken()
+			}
+			noID := f.noRefreshIDToken
+			f.mu.Unlock()
+			if !noID {
+				resp["id_token"] = f.idToken("")
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(resp)
+			return
+		}
 		f.mu.Lock()
 		grant, ok := f.codes[r.PostForm.Get("code")]
 		delete(f.codes, r.PostForm.Get("code"))
@@ -74,11 +147,17 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 			_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		resp := map[string]any{
 			"access_token": "at", "token_type": "Bearer", "expires_in": 300,
 			"id_token": f.idToken(grant.nonce),
-		})
+		}
+		if grant.offline {
+			f.mu.Lock()
+			resp["refresh_token"] = f.newRefreshToken()
+			f.mu.Unlock()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(resp)
 	})
 	f.srv = httptest.NewServer(mux)
 	t.Cleanup(f.srv.Close)
@@ -127,7 +206,10 @@ func (f *fakeIdP) authorize(t *testing.T, location string) string {
 	}
 	code := "code-" + q.Get("state")[:8]
 	f.mu.Lock()
-	f.codes[code] = fakeGrant{nonce: q.Get("nonce"), challenge: q.Get("code_challenge")}
+	f.codes[code] = fakeGrant{
+		nonce: q.Get("nonce"), challenge: q.Get("code_challenge"),
+		offline: slices.Contains(strings.Fields(q.Get("scope")), "offline_access"),
+	}
 	f.mu.Unlock()
 	return oidcCallbackPath + "?" + url.Values{"state": {q.Get("state")}, "code": {code}}.Encode()
 }

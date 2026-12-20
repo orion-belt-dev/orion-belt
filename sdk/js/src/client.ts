@@ -6,6 +6,13 @@ import type {
   AccessAnomaly,
   AccessExplanation,
   AccessRequest,
+  AccessRole,
+  AccessRoleInput,
+  AnomalyPreview,
+  AnomalySettings,
+  CommandCheck,
+  CommandRule,
+  CommandRuleInput,
   AgentInstallScriptRequest,
   AgentInstallScriptResponse,
   APIKey,
@@ -711,6 +718,21 @@ export class OrionBeltClient {
     return this.request('PUT', '/admin/risk-policy', policy);
   }
 
+  /** The anomaly detector's thresholds (the defaults when none are set). */
+  getAnomalySettings(): Promise<AnomalySettings> {
+    return this.request('GET', '/admin/anomaly-settings');
+  }
+
+  /** Replaces every threshold; they apply to the next session. */
+  putAnomalySettings(settings: AnomalySettings): Promise<AnomalySettings> {
+    return this.request('PUT', '/admin/anomaly-settings', settings);
+  }
+
+  /** Replays recent sessions under the thresholds in force and under `settings`; saves nothing. */
+  previewAnomalySettings(settings: AnomalySettings): Promise<AnomalyPreview> {
+    return this.request('POST', '/admin/anomaly-settings/preview', settings);
+  }
+
   /** Whether access requests must name a change ticket, and in what format. */
   getTicketPolicy(): Promise<TicketPolicy> {
     return this.request('GET', '/ticket-policy');
@@ -755,6 +777,66 @@ export class OrionBeltClient {
   /** Hides a definition from new use; its versions stay readable. */
   archiveCapabilityDefinition(id: string): Promise<CapabilityDefinition> {
     return this.request('DELETE', `/admin/capability-definitions/${seg(id)}`);
+  }
+
+  /** Every access role with its members (admins and operators). */
+  listAccessRoles(): Promise<AccessRole[]> {
+    return this.list('/admin/access-roles');
+  }
+
+  /** One access role with its members (admins and operators). */
+  getAccessRole(id: string): Promise<AccessRole> {
+    return this.request('GET', `/admin/access-roles/${seg(id)}`);
+  }
+
+  /** Adds an access role (admins). */
+  createAccessRole(role: AccessRoleInput): Promise<AccessRole> {
+    return this.request('POST', '/admin/access-roles', role);
+  }
+
+  /** Replaces an access role and applies it to everyone holding it (admins). */
+  updateAccessRole(id: string, role: AccessRoleInput): Promise<AccessRole> {
+    return this.request('PUT', `/admin/access-roles/${seg(id)}`, role);
+  }
+
+  /** Revokes the grants an access role gave, then deletes it (admins). */
+  async deleteAccessRole(id: string): Promise<void> {
+    await this.request('DELETE', `/admin/access-roles/${seg(id)}`);
+  }
+
+  /** Gives a user an access role directly (admins). */
+  assignAccessRole(roleId: string, userId: string): Promise<AccessRole> {
+    return this.request('PUT', `/admin/access-roles/${seg(roleId)}/members/${seg(userId)}`);
+  }
+
+  /** Removes a direct assignment and the grants it gave (admins). */
+  unassignAccessRole(roleId: string, userId: string): Promise<AccessRole> {
+    return this.request('DELETE', `/admin/access-roles/${seg(roleId)}/members/${seg(userId)}`);
+  }
+
+  /** Every command rule (admins and operators). */
+  listCommandRules(): Promise<CommandRule[]> {
+    return this.list('/admin/command-rules');
+  }
+
+  /** Adds a command rule; it applies to the next command (admins). */
+  createCommandRule(rule: CommandRuleInput): Promise<CommandRule> {
+    return this.request('POST', '/admin/command-rules', rule);
+  }
+
+  /** Replaces a command rule (admins). */
+  updateCommandRule(id: string, rule: CommandRuleInput): Promise<CommandRule> {
+    return this.request('PUT', `/admin/command-rules/${seg(id)}`, rule);
+  }
+
+  /** Removes a command rule (admins). */
+  async deleteCommandRule(id: string): Promise<void> {
+    await this.request('DELETE', `/admin/command-rules/${seg(id)}`);
+  }
+
+  /** What the command rules would decide; an empty command is an interactive shell. Nothing runs. */
+  checkCommand(machine: string, command = ''): Promise<CommandCheck> {
+    return this.request('POST', '/admin/command-rules/check', { machine, command });
   }
 
   /** Returns the identity-provider group mappings (admins and operators). */

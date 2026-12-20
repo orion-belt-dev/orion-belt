@@ -166,6 +166,13 @@ func endpoints() []endpoint {
 		{"ListAuditLogs", func(ctx context.Context, c *Client) error { return ignore(c.ListAuditLogs(ctx, 3)) }, "GET", "/api/v1/audit-logs?limit=3", false, "", `null`},
 		{"ListAuditLogsAll", func(ctx context.Context, c *Client) error { return ignore(c.ListAuditLogs(ctx, 0)) }, "GET", "/api/v1/audit-logs", false, "", `[]`},
 		{"ExportReportDefault", func(ctx context.Context, c *Client) error { return ignore(c.ExportReport(ctx, "access", "")) }, "GET", "/api/v1/reports/access/export", false, "", `csv`},
+		{"GetAnomalySettings", func(ctx context.Context, c *Client) error { return ignore(c.GetAnomalySettings(ctx)) }, "GET", "/api/v1/admin/anomaly-settings", false, "", `{}`},
+		{"PutAnomalySettings", func(ctx context.Context, c *Client) error {
+			return ignore(c.PutAnomalySettings(ctx, AnomalySettings{MinHistory: 3}))
+		}, "PUT", "/api/v1/admin/anomaly-settings", false, `"min_history":3`, `{}`},
+		{"PreviewAnomalySettings", func(ctx context.Context, c *Client) error {
+			return ignore(c.PreviewAnomalySettings(ctx, AnomalySettings{}))
+		}, "POST", "/api/v1/admin/anomaly-settings/preview", false, `"history_limit"`, `{}`},
 		{"GetRiskPolicy", func(ctx context.Context, c *Client) error { return ignore(c.GetRiskPolicy(ctx)) }, "GET", "/api/v1/admin/risk-policy", false, "", `{}`},
 		{"PutRiskPolicy", func(ctx context.Context, c *Client) error { return ignore(c.PutRiskPolicy(ctx, RiskPolicy{})) }, "PUT", "/api/v1/admin/risk-policy", false, `"auto_approve"`, `{}`},
 		{"GetTicketPolicy", func(ctx context.Context, c *Client) error { return ignore(c.GetTicketPolicy(ctx)) }, "GET", "/api/v1/ticket-policy", false, "", `{}`},
@@ -184,6 +191,26 @@ func endpoints() []endpoint {
 			return ignore(c.UpdateCapabilityDefinition(ctx, "c1", CapabilityDefinitionInput{Name: "Read logs", Version: 3}))
 		}, "PUT", "/api/v1/admin/capability-definitions/c1", false, `"version":3`, `{}`},
 		{"ArchiveCapabilityDefinition", func(ctx context.Context, c *Client) error { return ignore(c.ArchiveCapabilityDefinition(ctx, "c1")) }, "DELETE", "/api/v1/admin/capability-definitions/c1", false, "", `{}`},
+		{"ListAccessRoles", func(ctx context.Context, c *Client) error { return ignore(c.ListAccessRoles(ctx)) }, "GET", "/api/v1/admin/access-roles", false, "", `null`},
+		{"GetAccessRole", func(ctx context.Context, c *Client) error { return ignore(c.GetAccessRole(ctx, "r1")) }, "GET", "/api/v1/admin/access-roles/r1", false, "", `{}`},
+		{"CreateAccessRole", func(ctx context.Context, c *Client) error {
+			return ignore(c.CreateAccessRole(ctx, AccessRoleInput{Name: "dba", Grants: []IdPGrant{{MachineID: "m", AccessType: "ssh", RemoteUsers: []string{"postgres"}}}}))
+		}, "POST", "/api/v1/admin/access-roles", false, `"name":"dba"`, `{}`},
+		{"UpdateAccessRole", func(ctx context.Context, c *Client) error {
+			return ignore(c.UpdateAccessRole(ctx, "r1", AccessRoleInput{Name: "dba", Grants: []IdPGrant{}}))
+		}, "PUT", "/api/v1/admin/access-roles/r1", false, `"grants":[]`, `{}`},
+		{"DeleteAccessRole", func(ctx context.Context, c *Client) error { return c.DeleteAccessRole(ctx, "r1") }, "DELETE", "/api/v1/admin/access-roles/r1", false, "", ``},
+		{"AssignAccessRole", func(ctx context.Context, c *Client) error { return ignore(c.AssignAccessRole(ctx, "r1", "u1")) }, "PUT", "/api/v1/admin/access-roles/r1/members/u1", false, "", `{}`},
+		{"UnassignAccessRole", func(ctx context.Context, c *Client) error { return ignore(c.UnassignAccessRole(ctx, "r1", "u1")) }, "DELETE", "/api/v1/admin/access-roles/r1/members/u1", false, "", `{}`},
+		{"ListCommandRules", func(ctx context.Context, c *Client) error { return ignore(c.ListCommandRules(ctx)) }, "GET", "/api/v1/admin/command-rules", false, "", `null`},
+		{"CreateCommandRule", func(ctx context.Context, c *Client) error {
+			return ignore(c.CreateCommandRule(ctx, CommandRuleInput{Name: "web", MachineID: "m", Allow: []string{"uptime"}}))
+		}, "POST", "/api/v1/admin/command-rules", false, `"allow":["uptime"]`, `{}`},
+		{"UpdateCommandRule", func(ctx context.Context, c *Client) error {
+			return ignore(c.UpdateCommandRule(ctx, "r1", CommandRuleInput{Name: "web", MachineTags: map[string]string{"env": "prod"}, Deny: []string{"rm *"}}))
+		}, "PUT", "/api/v1/admin/command-rules/r1", false, `"deny":["rm *"]`, `{}`},
+		{"DeleteCommandRule", func(ctx context.Context, c *Client) error { return c.DeleteCommandRule(ctx, "r1") }, "DELETE", "/api/v1/admin/command-rules/r1", false, "", ``},
+		{"CheckCommand", func(ctx context.Context, c *Client) error { return ignore(c.CheckCommand(ctx, "web-01", "uptime")) }, "POST", "/api/v1/admin/command-rules/check", false, `"command":"uptime"`, `{}`},
 		{"ListIdPGroupMappings", func(ctx context.Context, c *Client) error { return ignore(c.ListIdPGroupMappings(ctx)) }, "GET", "/api/v1/admin/idp-group-mappings", false, "", `null`},
 		{"CreateIdPGroupMapping", func(ctx context.Context, c *Client) error {
 			return ignore(c.CreateIdPGroupMapping(ctx, IdPGroupMappingInput{Group: "dba", Role: "operator"}))

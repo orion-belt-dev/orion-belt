@@ -183,6 +183,15 @@ func TestTerminalWS_Refusals(t *testing.T) {
 	if msg := readUntil(t, conn, "error:"); !strings.Contains(msg, "agent not connected") {
 		t.Errorf("message = %q", msg)
 	}
+	// The handler stops the recording after sending that message; let it
+	// finish before the recorder is taken away below. Its end entry is
+	// written after the recording stops.
+	for deadline := time.Now().Add(5 * time.Second); len(e.auditLogsFor("session.web_terminal.end")) == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("web terminal session did not end")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 
 	e.srv.recorder = nil
 	e.expect(e.do("GET", "/api/v1/terminal/ws?machine=web-01", e.aliceKey, nil), 503)

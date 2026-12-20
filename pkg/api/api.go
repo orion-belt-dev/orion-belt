@@ -44,8 +44,8 @@ type APIServer struct {
 	recorder        *recording.Recorder
 	webAuthn        *webauthn.WebAuthn
 	oidc            *oidcLogin
-	// idpMu serializes group syncs, so a sign-in and a mapping change
-	// cannot both create the same grant.
+	// idpMu serializes group and access role syncs, so a sign-in, a
+	// mapping change and a role change cannot both create the same grant.
 	idpMu sync.Mutex
 	// webAuthnConfigErr is set when auth.webauthn.enabled was true but
 	// library init failed (bad rp_id / origins). Surfaced as an in-app
@@ -336,6 +336,21 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		// Notification policy (bounds for per-user preferences)
 		admin.GET("/risk-policy", s.getRiskPolicy)
 		admin.PUT("/risk-policy", s.putRiskPolicy)
+		admin.GET("/anomaly-settings", s.getAnomalySettings)
+		admin.PUT("/anomaly-settings", s.putAnomalySettings)
+		admin.POST("/anomaly-settings/preview", s.previewAnomalySettings)
+		admin.GET("/command-rules", s.listCommandRules)
+		admin.POST("/command-rules", s.createCommandRule)
+		admin.POST("/command-rules/check", s.checkCommandRule)
+		admin.PUT("/command-rules/:id", s.updateCommandRule)
+		admin.DELETE("/command-rules/:id", s.deleteCommandRule)
+		admin.GET("/access-roles", s.listAccessRoles)
+		admin.POST("/access-roles", s.createAccessRole)
+		admin.GET("/access-roles/:id", s.getAccessRole)
+		admin.PUT("/access-roles/:id", s.updateAccessRole)
+		admin.DELETE("/access-roles/:id", s.deleteAccessRole)
+		admin.PUT("/access-roles/:id/members/:user_id", s.addAccessRoleMember)
+		admin.DELETE("/access-roles/:id/members/:user_id", s.removeAccessRoleMember)
 		admin.PUT("/ticket-policy", s.putTicketPolicy)
 		admin.POST("/capability-definitions", s.createCapabilityDefinition)
 		admin.PUT("/capability-definitions/:id", s.updateCapabilityDefinition)
@@ -594,6 +609,7 @@ func (s *APIServer) auditAgentRegistration(c *gin.Context, caller *common.User, 
 		meta["agent_user_id"] = agentUserID
 	}
 	s.recordAuditAs(c, caller.ID, "agent.register", "machine:"+machine.ID, meta)
+	s.syncAccessRoleHolders(c, map[string]interface{}{"trigger": "agent.register", "machine_id": machine.ID})
 }
 
 // RegisterClientRequest represents a client registration request
@@ -1239,6 +1255,7 @@ func (s *APIServer) createMachine(c *gin.Context) {
 	s.recordAudit(c, "machine.create", "machine:"+machine.ID, map[string]interface{}{
 		"name": machine.Name,
 	})
+	s.syncAccessRoleHolders(c, map[string]interface{}{"trigger": "machine.create", "machine_id": machine.ID})
 	c.JSON(http.StatusCreated, machine)
 }
 
@@ -1294,6 +1311,7 @@ func (s *APIServer) updateMachine(c *gin.Context) {
 	s.recordAudit(c, "machine.update", "machine:"+machine.ID, map[string]interface{}{
 		"name": machine.Name,
 	})
+	s.syncAccessRoleHolders(c, map[string]interface{}{"trigger": "machine.update", "machine_id": machine.ID})
 	c.JSON(http.StatusOK, machine)
 }
 
@@ -1537,6 +1555,7 @@ func (s *APIServer) revokePermission(c *gin.Context) {
 	ctx := c.Request.Context()
 	id := c.Param("id")
 	revoked, _ := s.store.GetPermission(ctx, id)
+	fromRole := s.grantFromAccessRole(c, revoked)
 	if err := s.authService.RevokePermission(ctx, id); err != nil {
 		s.fail(c, err)
 		return
@@ -1544,6 +1563,7 @@ func (s *APIServer) revokePermission(c *gin.Context) {
 	s.recordAudit(c, "permission.revoke", "permission:"+id, nil)
 	if revoked != nil {
 		s.kubeGrantChanged(revoked.MachineID, revoked.AccessType)
+		s.afterGrantRevoked(c, revoked, fromRole)
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "permission revoked"})
 }

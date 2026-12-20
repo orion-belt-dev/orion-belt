@@ -221,6 +221,36 @@ class RiskPolicy(TypedDict, total=False):
     updated_by: str
 
 
+class AnomalySettings(TypedDict, total=False):
+    first_access_enabled: bool
+    # Lowest machine sensitivity that counts for first access: medium or high.
+    first_access_min_sensitivity: str
+    off_hours_enabled: bool
+    history_limit: int
+    min_history: int
+    hour_tolerance: int
+    updated_at: str
+    updated_by: str
+
+
+class AnomalyPreviewChange(TypedDict, total=False):
+    session_id: str
+    user_id: str
+    machine_id: str
+    start_time: str
+    current: list[str]
+    proposed: list[str]
+
+
+class AnomalyPreview(TypedDict, total=False):
+    sessions_checked: int
+    # Flags raised, by kind, under the settings in force and the proposed ones.
+    current: dict[str, int]
+    proposed: dict[str, int]
+    changes: list[AnomalyPreviewChange]
+    changes_truncated: bool
+
+
 class TicketPolicy(TypedDict, total=False):
     required: bool
     # Regular expression the whole reference must match.
@@ -272,12 +302,68 @@ class IdPGrant(TypedDict, total=False):
     remote_users: list[str]
 
 
+class CommandRuleInput(TypedDict, total=False):
+    name: str
+    # Exactly one of machine_id and machine_tags is set.
+    machine_id: str
+    machine_tags: dict[str, str]
+    # Command patterns; "*" matches anything. At least one pattern is set.
+    allow: list[str]
+    deny: list[str]
+
+
+class CommandRule(TypedDict, total=False):
+    id: str
+    name: str
+    machine_id: str
+    machine_tags: dict[str, str]
+    allow: list[str]
+    deny: list[str]
+    created_by: str
+    created_at: str
+    updated_at: str
+
+
+class CommandCheck(TypedDict, total=False):
+    allowed: bool
+    reason: str
+    rule_ids: list[str]
+
+
+class AccessRoleInput(TypedDict, total=False):
+    name: str
+    description: str
+    # Machine grants, each with machine_id or machine_tags. At least one.
+    grants: list[IdPGrant]
+
+
+class AccessRoleMember(TypedDict, total=False):
+    role_id: str
+    user_id: str
+    # "direct" or "idp" (given by a single sign-on group mapping).
+    source: str
+    assigned_by: str
+    assigned_at: str
+
+
+class AccessRole(TypedDict, total=False):
+    id: str
+    name: str
+    description: str
+    grants: list[IdPGrant]
+    members: list[AccessRoleMember]
+    created_by: str
+    created_at: str
+    updated_at: str
+
+
 class IdPGroupMappingInput(TypedDict, total=False):
     # Group name as the provider's groups claim lists it.
     group: str
-    # Set role, grant, or both.
+    # Set any of role, grant and access_role_id.
     role: str
     grant: IdPGrant
+    access_role_id: str
 
 
 class IdPGroupMapping(TypedDict, total=False):
@@ -285,6 +371,7 @@ class IdPGroupMapping(TypedDict, total=False):
     group: str
     role: str
     grant: IdPGrant
+    access_role_id: str
     created_by: str
     created_at: str
     updated_at: str

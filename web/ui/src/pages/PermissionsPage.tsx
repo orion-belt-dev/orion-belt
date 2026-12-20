@@ -9,6 +9,10 @@ import { useToast } from "../components/Toast";
 import { Badge } from "../components/Badge";
 import { MultiPicker } from "../components/MultiPicker";
 import { Pagination } from "../components/DataTable";
+import { CommandRulesCard } from "../components/CommandRulesCard";
+import { AccessRolesCard } from "../components/AccessRolesCard";
+import { useAuth } from "../auth/AuthContext";
+import { roleOf } from "../lib/nav";
 
 type View = "grants" | "effective";
 
@@ -42,6 +46,7 @@ export function PermissionsPage() {
   const users = useMemo(() => usersQ.data ?? [], [usersQ.data]);
   const machines = useMemo(() => machinesQ.data ?? [], [machinesQ.data]);
   const [view, setView] = useState<View>("grants");
+  const role = roleOf(useAuth().user);
 
   const userName = useMemo(() => {
     const map = new Map(users.map((u) => [u.id, u.username]));
@@ -76,6 +81,10 @@ export function PermissionsPage() {
           <EffectiveView users={users} machines={machines} />
         )}
       </div>
+      {role === "admin" || role === "operator" ? (
+        <AccessRolesCard canEdit={role === "admin"} machines={machines} users={users} />
+      ) : null}
+      {role === "admin" || role === "operator" ? <CommandRulesCard canEdit={role === "admin"} machines={machines} /> : null}
     </>
   );
 }

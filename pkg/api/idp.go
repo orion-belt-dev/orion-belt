@@ -121,24 +121,19 @@ func (s *APIServer) provisionOIDCUser(c *gin.Context, username string, claims ma
 	return user, ""
 }
 
-// grantKey identifies the one grant a sync keeps per machine and access
-// type.
-type grantKey struct{ machineID, accessType string }
-
-// wantedGrant is what the matching mappings ask for on one grantKey.
-type wantedGrant struct {
-	remoteUsers []string
-	mappingIDs  []string
-}
-
 // idpSync applies mappings to one user. actor is who the audit entries are
-// attributed to: the user on sign-in, the admin on a mapping change.
+// attributed to: the user on sign-in, the admin on a mapping change, nobody
+// for the background poll. ip is the caller's address, if there is one.
 type idpSync struct {
 	s        *APIServer
-	c        *gin.Context
+	ctx      context.Context
+	ip       string
 	actor    string
 	trigger  map[string]interface{}
 	machines []*common.Machine
+	// fromRoles is set when an access role sync started this one, so it does
+	// not start a role sync in turn.
+	fromRoles bool
 }
 
 // syncIdPUser brings user's mapped role and grants in line with groups and
@@ -146,7 +141,7 @@ type idpSync struct {
 func (s *APIServer) syncIdPUser(c *gin.Context, actor string, user *common.User, groups []string, mappings []*common.IdPGroupMapping, trigger map[string]interface{}) error {
 	s.idpMu.Lock()
 	defer s.idpMu.Unlock()
-	sy := &idpSync{s: s, c: c, actor: actor, trigger: trigger}
+	sy := &idpSync{s: s, ctx: c.Request.Context(), ip: c.ClientIP(), actor: actor, trigger: trigger}
 	return sy.user(user, groups, mappings)
 }
 
@@ -161,7 +156,7 @@ func (s *APIServer) resyncIdPUsers(c *gin.Context, mappings []*common.IdPGroupMa
 	if err != nil {
 		return 0, err
 	}
-	sy := &idpSync{s: s, c: c, actor: c.GetString("user_id"), trigger: trigger}
+	sy := &idpSync{s: s, ctx: ctx, ip: c.ClientIP(), actor: c.GetString("user_id"), trigger: trigger}
 	var errs []error
 	n := 0
 	for _, rec := range syncs {
@@ -183,16 +178,9 @@ func (sy *idpSync) allMachines(ctx context.Context) ([]*common.Machine, error) {
 	if sy.machines != nil {
 		return sy.machines, nil
 	}
-	all := []*common.Machine{}
-	for offset := 0; ; offset += idpMachinePage {
-		page, err := sy.s.store.ListMachines(ctx, idpMachinePage, offset)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, page...)
-		if len(page) < idpMachinePage {
-			break
-		}
+	all, err := sy.s.allMachines(ctx)
+	if err != nil {
+		return nil, err
 	}
 	sy.machines = all
 	return all, nil
@@ -202,11 +190,11 @@ func (sy *idpSync) audit(action, resource string, meta map[string]interface{}) {
 	for k, v := range sy.trigger {
 		meta[k] = v
 	}
-	sy.s.recordAuditAs(sy.c, sy.actor, action, resource, meta)
+	sy.s.recordAuditCtx(sy.ctx, sy.ip, sy.actor, action, resource, meta)
 }
 
 func (sy *idpSync) user(user *common.User, groups []string, mappings []*common.IdPGroupMapping) error {
-	ctx := sy.c.Request.Context()
+	ctx := sy.ctx
 	s := sy.s
 	matched := make([]*common.IdPGroupMapping, 0, len(mappings))
 	for _, m := range mappings {
@@ -225,21 +213,9 @@ func (sy *idpSync) user(user *common.User, groups []string, mappings []*common.I
 			return fmt.Errorf("list machines: %w", err)
 		}
 		for _, machine := range machines {
-			if !m.Grant.Matches(machine) {
-				continue
+			if m.Grant.Matches(machine) {
+				want(wanted, grantKey{machine.ID, m.Grant.AccessType}, m.Grant.RemoteUsers, m.ID)
 			}
-			k := grantKey{machine.ID, m.Grant.AccessType}
-			w := wanted[k]
-			if w == nil {
-				w = &wantedGrant{remoteUsers: []string{}}
-				wanted[k] = w
-			}
-			for _, u := range m.Grant.RemoteUsers {
-				if !slices.Contains(w.remoteUsers, u) {
-					w.remoteUsers = append(w.remoteUsers, u)
-				}
-			}
-			w.mappingIDs = append(w.mappingIDs, m.ID)
 		}
 	}
 
@@ -247,83 +223,19 @@ func (sy *idpSync) user(user *common.User, groups []string, mappings []*common.I
 	if err != nil {
 		return err
 	}
-	// The grant kept for each key, and the mappings linked to each grant.
-	kept := map[grantKey]*common.IdPMappedGrant{}
-	linked := map[string][]string{}
-	var grants []*common.IdPMappedGrant
+	current := make([]linkedGrant, 0, len(links))
 	for _, l := range links {
-		if _, seen := linked[l.PermissionID]; !seen {
-			grants = append(grants, l)
-		}
-		linked[l.PermissionID] = append(linked[l.PermissionID], l.MappingID)
+		current = append(current, linkedGrant{l.PermissionID, l.MappingID, l.MachineID, l.AccessType, l.RemoteUsers})
 	}
 	var errs []error
-	for _, g := range grants {
-		k := grantKey{g.MachineID, g.AccessType}
-		w, want := wanted[k]
-		if want && kept[k] == nil {
-			kept[k] = g
-			for _, mid := range linked[g.PermissionID] {
-				if !slices.Contains(w.mappingIDs, mid) {
-					if err := s.store.UnlinkIdPMappedGrant(ctx, g.PermissionID, mid); err != nil {
-						errs = append(errs, err)
-					}
-				}
-			}
-			continue
-		}
-		if err := s.authService.RevokePermission(ctx, g.PermissionID); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		sy.audit("idp.grant.revoke", "machine:"+g.MachineID, map[string]interface{}{
-			"user_id":     user.ID,
-			"access_type": g.AccessType,
-			"mappings":    linked[g.PermissionID],
-			"groups":      groups,
-		})
-		s.kubeGrantChanged(g.MachineID, g.AccessType)
-	}
-
-	for k, w := range wanted {
-		if g := kept[k]; g != nil {
-			if !sameSet(g.RemoteUsers, w.remoteUsers) {
-				if err := sy.updateRemoteUsers(ctx, g, w.remoteUsers); err != nil {
-					errs = append(errs, err)
-				}
-			}
-			for _, mid := range w.mappingIDs {
-				if !slices.Contains(linked[g.PermissionID], mid) {
-					if err := s.store.LinkIdPMappedGrant(ctx, g.PermissionID, mid); err != nil {
-						errs = append(errs, err)
-					}
-				}
-			}
-			continue
-		}
-		// A grant made by hand is left as it is and not taken over: it
-		// outlives the group membership.
-		if existing, err := s.store.FindActivePermission(ctx, user.ID, k.machineID, k.accessType); err == nil && existing != nil {
-			continue
-		}
-		perm := common.NewPermission(user.ID, k.machineID, k.accessType, w.remoteUsers, "", nil)
-		if err := s.authService.CreateGrant(ctx, perm); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		for _, mid := range w.mappingIDs {
-			if err := s.store.LinkIdPMappedGrant(ctx, perm.ID, mid); err != nil {
-				errs = append(errs, err)
-			}
-		}
-		sy.audit("idp.grant.add", "machine:"+k.machineID, map[string]interface{}{
-			"user_id":      user.ID,
-			"access_type":  k.accessType,
-			"remote_users": w.remoteUsers,
-			"mappings":     w.mappingIDs,
-			"groups":       groups,
-		})
-		s.kubeGrantChanged(k.machineID, k.accessType)
+	if _, err := s.reconcileGrants(ctx, sy.audit, user.ID, wanted, current, grantLinker{
+		link:        s.store.LinkIdPMappedGrant,
+		unlink:      s.store.UnlinkIdPMappedGrant,
+		auditPrefix: "idp.grant",
+		sourcesKey:  "mappings",
+		extra:       map[string]interface{}{"groups": groups},
+	}); err != nil {
+		errs = append(errs, err)
 	}
 
 	mappedRole, err := sy.role(user, groups, matched)
@@ -335,32 +247,70 @@ func (sy *idpSync) user(user *common.User, groups []string, mappings []*common.I
 	}); err != nil {
 		errs = append(errs, err)
 	}
+	if err := sy.accessRoles(user, groups, matched); err != nil {
+		errs = append(errs, err)
+	}
 	return errors.Join(errs...)
 }
 
-func (sy *idpSync) updateRemoteUsers(ctx context.Context, g *common.IdPMappedGrant, users []string) error {
-	perm, err := sy.s.store.GetPermission(ctx, g.PermissionID)
+// accessRoles gives user the access roles the matching mappings name and
+// takes away those an earlier sync gave that no mapping names now, then
+// applies the user's access roles. That last step also restores role grants
+// an IdP revoke took away when both covered the same machine.
+func (sy *idpSync) accessRoles(user *common.User, groups []string, matched []*common.IdPGroupMapping) error {
+	ctx := sy.ctx
+	desired := map[string]bool{}
+	for _, m := range matched {
+		if m.AccessRoleID != "" {
+			desired[m.AccessRoleID] = true
+		}
+	}
+	members, err := sy.s.store.ListUserAccessRoleMembers(ctx, user.ID)
 	if err != nil {
 		return err
 	}
-	perm.RemoteUsers = users
-	if err := sy.s.store.UpdatePermission(ctx, perm); err != nil {
-		return err
+	var errs []error
+	have := map[string]bool{}
+	for _, m := range members {
+		if m.Source != common.AccessRoleSourceIdP {
+			continue
+		}
+		have[m.RoleID] = true
+		if desired[m.RoleID] {
+			continue
+		}
+		if err := sy.s.store.RemoveAccessRoleMember(ctx, m.RoleID, user.ID, common.AccessRoleSourceIdP); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		sy.audit("idp.access_role.remove", "access_role:"+m.RoleID, map[string]interface{}{"user_id": user.ID, "groups": groups})
 	}
-	sy.audit("idp.grant.update", "machine:"+g.MachineID, map[string]interface{}{
-		"user_id":      g.UserID,
-		"access_type":  g.AccessType,
-		"remote_users": users,
-	})
-	sy.s.kubeGrantChanged(g.MachineID, g.AccessType)
-	return nil
+	for roleID := range desired {
+		if have[roleID] {
+			continue
+		}
+		if err := sy.s.store.AddAccessRoleMember(ctx, &common.AccessRoleMember{
+			RoleID: roleID, UserID: user.ID, Source: common.AccessRoleSourceIdP,
+		}); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		sy.audit("idp.access_role.add", "access_role:"+roleID, map[string]interface{}{"user_id": user.ID, "groups": groups})
+	}
+	if !sy.fromRoles {
+		rs := &roleSync{s: sy.s, ctx: ctx, ip: sy.ip, actor: sy.actor, trigger: sy.trigger, machines: sy.machines, fromIdP: true}
+		if err := rs.user(user.ID); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // role applies the highest role the matching mappings give. A mapping only
 // raises a role; it lowers one only when an earlier sync gave it and no
 // admin has changed it since. It returns the role the sync now owns, or "".
 func (sy *idpSync) role(user *common.User, groups []string, matched []*common.IdPGroupMapping) (string, error) {
-	ctx := sy.c.Request.Context()
+	ctx := sy.ctx
 	desired := ""
 	for _, m := range matched {
 		if common.RoleRank(m.Role) > common.RoleRank(desired) {
@@ -405,23 +355,12 @@ func (sy *idpSync) role(user *common.User, groups []string, matched []*common.Id
 	return "", nil
 }
 
-func sameSet(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for _, v := range a {
-		if !slices.Contains(b, v) {
-			return false
-		}
-	}
-	return true
-}
-
 // idpMappingInput is what a client may set on a mapping.
 type idpMappingInput struct {
-	Group string           `json:"group"`
-	Role  string           `json:"role"`
-	Grant *common.IdPGrant `json:"grant"`
+	Group        string           `json:"group"`
+	Role         string           `json:"role"`
+	Grant        *common.IdPGrant `json:"grant"`
+	AccessRoleID string           `json:"access_role_id"`
 }
 
 func (s *APIServer) validateIdPMapping(c *gin.Context, m *common.IdPGroupMapping) error {
@@ -434,6 +373,14 @@ func (s *APIServer) validateIdPMapping(c *gin.Context, m *common.IdPGroupMapping
 				return apperr.Invalidf(fmt.Sprintf("grant: machine %q not found", m.Grant.MachineID))
 			}
 			return fmt.Errorf("look up machine: %w", err)
+		}
+	}
+	if m.AccessRoleID != "" {
+		if _, err := s.store.GetAccessRole(c.Request.Context(), m.AccessRoleID); err != nil {
+			if errors.Is(err, database.ErrNotFound) {
+				return apperr.Invalidf(fmt.Sprintf("access role %q not found", m.AccessRoleID))
+			}
+			return fmt.Errorf("look up access role: %w", err)
 		}
 	}
 	return nil
@@ -485,7 +432,7 @@ func (s *APIServer) createIdPGroupMapping(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	m := &common.IdPGroupMapping{Group: in.Group, Role: in.Role, Grant: in.Grant, CreatedBy: c.GetString("user_id")}
+	m := &common.IdPGroupMapping{Group: in.Group, Role: in.Role, Grant: in.Grant, AccessRoleID: in.AccessRoleID, CreatedBy: c.GetString("user_id")}
 	if err := s.validateIdPMapping(c, m); err != nil {
 		s.fail(c, err)
 		return
@@ -521,7 +468,7 @@ func (s *APIServer) updateIdPGroupMapping(c *gin.Context) {
 		return
 	}
 	before := idpMappingAudit(m)
-	m.Group, m.Role, m.Grant = in.Group, in.Role, in.Grant
+	m.Group, m.Role, m.Grant, m.AccessRoleID = in.Group, in.Role, in.Grant, in.AccessRoleID
 	if err := s.validateIdPMapping(c, m); err != nil {
 		s.fail(c, err)
 		return
@@ -575,6 +522,9 @@ func (s *APIServer) deleteIdPGroupMapping(c *gin.Context) {
 
 func idpMappingAudit(m *common.IdPGroupMapping) map[string]interface{} {
 	meta := map[string]interface{}{"group": m.Group, "role": m.Role}
+	if m.AccessRoleID != "" {
+		meta["access_role_id"] = m.AccessRoleID
+	}
 	if g := m.Grant; g != nil {
 		meta["grant"] = map[string]interface{}{
 			"machine_id":   g.MachineID,

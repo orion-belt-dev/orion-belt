@@ -748,6 +748,86 @@ func TestRiskPolicyRoundTrip(t *testing.T) {
 	}
 }
 
+func TestAnomalySettingsRoundTrip(t *testing.T) {
+	f := newFixture(t)
+	if s, err := f.pg.GetAnomalySettings(f.ctx); s != nil || err != nil {
+		t.Fatalf("unset settings = %+v, %v", s, err)
+	}
+	s := common.DefaultAnomalySettings()
+	s.MinHistory, s.HourTolerance, s.OffHoursEnabled = 5, 2, false
+	if err := f.pg.UpsertAnomalySettings(f.ctx, &s, f.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.pg.GetAnomalySettings(f.ctx)
+	if err != nil || got.MinHistory != 5 || got.HourTolerance != 2 || got.OffHoursEnabled || !got.FirstAccessEnabled ||
+		got.FirstAccessMinSensitivity != "high" || got.HistoryLimit != 500 || got.UpdatedBy != f.admin.ID {
+		t.Fatalf("settings = %+v, %v", got, err)
+	}
+	s.HistoryLimit = 50
+	if err := f.pg.UpsertAnomalySettings(f.ctx, &s, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.pg.GetAnomalySettings(f.ctx); got.HistoryLimit != 50 || got.UpdatedBy != "" {
+		t.Errorf("after update = %+v", got)
+	}
+	if _, err := f.pg.db.ExecContext(f.ctx, `UPDATE anomaly_settings SET settings='"x"'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pg.GetAnomalySettings(f.ctx); err == nil {
+		t.Error("a corrupt row must be reported")
+	}
+}
+
+func TestCommandRulesCRUD(t *testing.T) {
+	f := newFixture(t)
+	if rules, err := f.pg.ListCommandRules(f.ctx); err != nil || len(rules) != 0 {
+		t.Fatalf("empty list = %v, %v", rules, err)
+	}
+	byTag := &common.CommandRule{Name: "web", MachineTags: map[string]string{"role": "web"}, Allow: []string{"systemctl status *"}, CreatedBy: f.admin.ID}
+	byID := &common.CommandRule{Name: "db", MachineID: f.machine.ID, Deny: []string{"rm *"}}
+	for _, r := range []*common.CommandRule{byTag, byID} {
+		if err := f.pg.CreateCommandRule(f.ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := f.pg.GetCommandRule(f.ctx, byTag.ID)
+	if err != nil || got.MachineTags["role"] != "web" || got.MachineID != "" || got.Allow[0] != "systemctl status *" ||
+		got.Deny != nil || got.CreatedBy != f.admin.ID {
+		t.Fatalf("by tag = %+v, %v", got, err)
+	}
+	got, err = f.pg.GetCommandRule(f.ctx, byID.ID)
+	if err != nil || got.MachineID != f.machine.ID || got.MachineTags != nil || got.Allow != nil || got.Deny[0] != "rm *" {
+		t.Fatalf("by id = %+v, %v", got, err)
+	}
+	byID.Allow, byID.Name = []string{"uptime"}, "db-01"
+	if err := f.pg.UpdateCommandRule(f.ctx, byID); err != nil {
+		t.Fatal(err)
+	}
+	rules, _ := f.pg.ListCommandRules(f.ctx)
+	if len(rules) != 2 || rules[0].Name != "db-01" || rules[0].Allow[0] != "uptime" {
+		t.Fatalf("list = %+v", rules)
+	}
+	if err := f.pg.UpdateCommandRule(f.ctx, &common.CommandRule{ID: "missing", Name: "x"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("update missing = %v", err)
+	}
+	if _, err := f.pg.GetCommandRule(f.ctx, "missing"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("get missing = %v", err)
+	}
+	if err := f.pg.DeleteCommandRule(f.ctx, byTag.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.pg.DeleteCommandRule(f.ctx, byTag.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("delete twice = %v", err)
+	}
+	// A rule for one machine goes with the machine.
+	if err := f.pg.DeleteMachine(f.ctx, f.machine.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ := f.pg.ListCommandRules(f.ctx); len(rules) != 0 {
+		t.Errorf("rules after machine delete = %+v", rules)
+	}
+}
+
 // Signals and the routing decision survive a write and every read path.
 func TestAccessRequestRiskFieldsRoundTrip(t *testing.T) {
 	f := newFixture(t)

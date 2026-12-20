@@ -28,6 +28,34 @@
     "path": "/api/v1/admin/access-requests/pending"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/admin/access-roles"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/access-roles"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/access-roles/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/access-roles/:id"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/access-roles/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/access-roles/:id/members/:user_id"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/access-roles/:id/members/:user_id"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/admin/agents/:machine_id/command"
   },
@@ -45,6 +73,18 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/anomaly-settings"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/anomaly-settings"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/anomaly-settings/preview"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/ca/export"
   },
   {
@@ -58,6 +98,26 @@
   {
     "method": "PUT",
     "path": "/api/v1/admin/capability-definitions/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/command-rules"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/command-rules"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/command-rules/:id"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/command-rules/:id"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/command-rules/check"
   },
   {
     "method": "GET",

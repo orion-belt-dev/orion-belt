@@ -251,6 +251,7 @@ func (s *APIServer) generateAgentInstallScript(c *gin.Context) {
 		meta["tunnels"] = tunnels
 	}
 	s.recordAudit(c, "agent.install_script", "machine:"+machine.ID, meta)
+	s.syncAccessRoleHolders(c, map[string]interface{}{"trigger": "agent.install_script", "machine_id": machine.ID})
 
 	c.JSON(http.StatusCreated, resp)
 }
