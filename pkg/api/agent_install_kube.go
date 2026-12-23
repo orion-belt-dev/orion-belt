@@ -122,7 +122,7 @@ spec:
       containers:
         - name: agent
           image: `)
-	b.WriteString(image)
+	b.WriteString(strconv.Quote(image))
 	fmt.Fprintf(&b, `
           env:
             - name: ORION_SERVER_HOST
