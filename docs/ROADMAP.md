@@ -2,7 +2,7 @@
 
 ## Current Status
 
-**Version:** v1.8.0
+**Version:** v1.8.1
 **Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags, OIDC console sign-in with provisioning, group mappings and a group poll, access roles, command rules, SIEM forwarding, change tickets and capability definitions. SAML/LDAP, the secrets vault, OPA and the database gateway are next.
 
 ## Unreleased on `master`
@@ -22,6 +22,7 @@ Nothing yet.
 | v1.6.0 | Add agent onboards Kubernetes clusters and RDP/VNC relays (#195, #198), notification settings rework (#197), readable PDF compliance reports (#194) |
 | v1.7.0 | OIDC console sign-in (#11), SIEM forwarding (#51), change tickets with Jira (#52), capability definitions (#55) |
 | v1.8.0 | SSO provisioning and IdP group mappings (#14, #15, PR #211), group poll with stored refresh tokens (#16), access roles on top of ReBAC grants (#43), command rules for exec requests and shells (#44), anomaly thresholds edited live with a preview (part of #46), `APIError.Kind` in the SDKs (PR #220) |
+| v1.8.1 | Security release: shell and YAML injection in agent install scripts and Kubernetes manifests, reported by Ugur Celik (PR #235) |
 
 ## Open work
 
