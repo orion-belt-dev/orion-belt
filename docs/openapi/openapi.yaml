@@ -3719,6 +3719,7 @@ components:
         name:
           type: string
           description: Agent / machine name (SSH username toward the gateway)
+          pattern: '^[A-Za-z0-9_][A-Za-z0-9._-]*$'
           example: web-01
         hostname:
           type: string
@@ -3729,6 +3730,7 @@ components:
           default: 22
         tags:
           type: object
+          description: Tag names cannot contain control characters
           additionalProperties: { type: string }
         target:
           type: string
@@ -3753,11 +3755,14 @@ components:
           default: 2222
         package_base_url:
           type: string
-          description: Base URL that serves orion-belt-agent packages/binary
+          description: >-
+            Plain http or https base URL that serves the orion-belt-agent
+            packages, without a query or fragment
           example: https://pkgs.orion-belt.dev
         version:
           type: string
           description: Package version string (without leading v). Defaults to server build version.
+          pattern: '^v?[A-Za-z0-9][A-Za-z0-9._+~-]*$'
           example: "1.0.0"
         allow_unsigned_build:
           type: boolean

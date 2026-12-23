@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/orion-belt-dev/orion-belt/packaging/keys"
@@ -66,8 +69,8 @@ func (s *APIServer) generateAgentInstallScript(c *gin.Context) {
 	}
 
 	name := strings.TrimSpace(req.Name)
-	if name == "" || strings.ContainsAny(name, " \t\n/\\\"'") {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid agent name"})
+	if !agentNamePattern.MatchString(name) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid agent name: use letters, digits, dot, dash and underscore"})
 		return
 	}
 	hostname := strings.TrimSpace(req.Hostname)
@@ -129,6 +132,10 @@ func (s *APIServer) generateAgentInstallScript(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "package_base_url required"})
 		return
 	}
+	if pkgBase != "" && !validPackageBaseURL(pkgBase) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "package_base_url must be a plain http or https URL"})
+		return
+	}
 	ver := strings.TrimSpace(req.Version)
 	if ver == "" || ver == "dev" {
 		ver = version.Version
@@ -137,6 +144,16 @@ func (s *APIServer) generateAgentInstallScript(c *gin.Context) {
 		ver = "0.0.0"
 	}
 	ver = strings.TrimPrefix(ver, "v")
+	if !agentVersionPattern.MatchString(ver) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid version"})
+		return
+	}
+	for k := range req.Tags {
+		if strings.ContainsFunc(k, unicode.IsControl) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "tag names cannot contain control characters"})
+			return
+		}
+	}
 
 	gwHost := strings.TrimSpace(req.GatewayHost)
 	if gwHost == "" {
@@ -261,6 +278,24 @@ const (
 	agentTargetKubernetes = "kubernetes"
 )
 
+// The name, version and package base URL end up in a script run as root, so
+// each is limited to the characters it needs. The builders quote them as well.
+var (
+	agentNamePattern      = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
+	agentVersionPattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+~-]*$`)
+	packageBaseURLPattern = regexp.MustCompile(`^https?://[A-Za-z0-9._~:/@%+=,\[\]-]+$`)
+)
+
+// validPackageBaseURL reports whether raw is an http(s) URL that package file
+// names can be appended to, which rules out a query or fragment.
+func validPackageBaseURL(raw string) bool {
+	if !packageBaseURLPattern.MatchString(raw) {
+		return false
+	}
+	u, err := url.Parse(raw)
+	return err == nil && u.Hostname() != ""
+}
+
 // validateAgentTunnels checks the RDP/VNC relay addresses for a host agent.
 // The values are written into agent.yaml, so anything but a plain host:port
 // or "off" is refused.
@@ -296,7 +331,7 @@ func buildAgentInstallScript(osID, name, gwHost string, gwPort int, pkgBase, ver
 		if k == "" {
 			continue
 		}
-		tagLines.WriteString(fmt.Sprintf("    %s: %q\n", k, v))
+		tagLines.WriteString(fmt.Sprintf("    %q: %q\n", k, v))
 		wrote = true
 	}
 	if !wrote {
@@ -355,8 +390,8 @@ agent:
 	b.WriteString("WORK=$(mktemp -d)\n")
 	b.WriteString("trap 'rm -rf \"$WORK\"' EXIT\n\n")
 
-	b.WriteString(fmt.Sprintf("PKG_BASE=%q\n", pkgBase))
-	b.WriteString(fmt.Sprintf("VERSION=%q\n\n", ver))
+	b.WriteString(fmt.Sprintf("PKG_BASE=%s\n", shellQuote(pkgBase)))
+	b.WriteString(fmt.Sprintf("VERSION=%s\n\n", shellQuote(ver)))
 
 	// The release key is pinned here rather than fetched, so whoever serves
 	// the packages cannot also supply the key that vouches for them.
@@ -474,7 +509,7 @@ else
 fi
 
 echo
-echo "Agent configured as ` + strconv.Quote(name) + `"
+echo ` + shellQuote("Agent configured as "+name) + `
 echo "It should appear under Agents in the Orion Belt console once the tunnel is up."
 `)
 

@@ -31,7 +31,7 @@ func TestBuildAgentInstallScriptDebian(t *testing.T) {
 		"ORION_AGENT_KEY",
 		"-----BEGIN PRIVATE KEY-----",
 		"systemctl enable --now orion-belt-agent",
-		`PKG_BASE="https://packages.example.com"`,
+		`PKG_BASE='https://packages.example.com'`,
 	}
 	for _, c := range checks {
 		if !strings.Contains(script, c) {
