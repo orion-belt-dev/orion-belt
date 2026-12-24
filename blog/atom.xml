@@ -2,11 +2,59 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://orion-belt.dev/blog</id>
     <title>Orion Belt Blog</title>
-    <updated>2026-12-20T18:00:00.000Z</updated>
+    <updated>2026-12-23T22:25:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://orion-belt.dev/blog"/>
     <subtitle>Orion Belt Blog</subtitle>
     <icon>https://orion-belt.dev/favicon.ico</icon>
+    <entry>
+        <title type="html"><![CDATA[Orion Belt 1.8.1 — security fix for agent install scripts]]></title>
+        <id>https://orion-belt.dev/blog/orion-belt-v1-8-1</id>
+        <link href="https://orion-belt.dev/blog/orion-belt-v1-8-1"/>
+        <updated>2026-12-23T22:25:00.000Z</updated>
+        <summary type="html"><![CDATA[Orion Belt 1.8.1 fixes shell and YAML injection in the generated agent install script and Kubernetes manifest. Releases 0.5.0 to 1.8.0 are affected; upgrade the server.]]></summary>
+        <content type="html"><![CDATA[<p><strong>Orion Belt 1.8.1</strong> is a security release. If you run any release from
+0.5.0 to 1.8.0, upgrade the server.</p>
+<!-- -->
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-was-wrong">What was wrong<a href="https://orion-belt.dev/blog/orion-belt-v1-8-1#what-was-wrong" class="hash-link" aria-label="Direct link to What was wrong" title="Direct link to What was wrong" translate="no">​</a></h2>
+<p><strong>Add agent</strong> generates a script that an administrator runs as root on the
+new host, or a manifest to apply to a Kubernetes cluster. The agent name,
+package base URL, version and tag names from the request were written into
+that output without the quoting shell and YAML need. An operator or admin
+could use them to put commands into the script, or add fields to the
+manifest.</p>
+<p>It takes a signed-in operator or admin account, and somebody who then runs
+the script or applies the manifest. The Kubernetes manifest exists since
+1.6.0.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-changed">What changed<a href="https://orion-belt.dev/blog/orion-belt-v1-8-1#what-changed" class="hash-link" aria-label="Direct link to What changed" title="Direct link to What changed" translate="no">​</a></h2>
+<p>The server refuses such values before it registers the machine, and quotes
+every request value in the script and the manifest. New agent names take
+letters, digits, dot, dash and underscore, and do not start with a dot or
+dash. The package base URL is <code>http</code> or <code>https</code>, without a query or
+fragment. Agents that are already registered are not affected.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-to-do">What to do<a href="https://orion-belt.dev/blog/orion-belt-v1-8-1#what-to-do" class="hash-link" aria-label="Direct link to What to do" title="Direct link to What to do" translate="no">​</a></h2>
+<ol>
+<li class="">Upgrade the server to 1.8.1. There are no database migrations and no
+configuration changes. Agents, clients and the SDKs have no changes.</li>
+<li class="">If you have install scripts or manifests that were generated earlier and
+not used yet, generate them again.</li>
+<li class="">To review past use, look at the <code>agent.install_script</code> entries in the
+audit log. They record the agent name, package base URL and version of
+each script. Tag names are not in the entry; look at the machine's tags.</li>
+</ol>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="credit">Credit<a href="https://orion-belt.dev/blog/orion-belt-v1-8-1#credit" class="hash-link" aria-label="Direct link to Credit" title="Direct link to Credit" translate="no">​</a></h2>
+<p>Ugur Celik (<a href="https://github.com/ucsurf" target="_blank" rel="noopener noreferrer" class="">ucsurf</a>, <a href="https://uc.surf/" target="_blank" rel="noopener noreferrer" class="">uc.surf</a>)
+reported this to us privately. Thank you. To report a security problem, see
+the <a href="https://github.com/orion-belt-dev/orion-belt/blob/master/SECURITY.md" target="_blank" rel="noopener noreferrer" class="">security policy</a>.</p>
+<p>The <a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.8.1" target="_blank" rel="noopener noreferrer" class="">release notes</a>
+have the full list and the steps to verify the downloads.</p>]]></content>
+        <author>
+            <name>Orion Belt</name>
+            <uri>https://orion-belt.dev</uri>
+        </author>
+        <category label="Security" term="Security"/>
+        <category label="Self-hosted" term="Self-hosted"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Orion Belt 1.8 — groups from your identity provider, access roles and command rules]]></title>
         <id>https://orion-belt.dev/blog/orion-belt-v1-8</id>
@@ -1433,72 +1481,5 @@ write to. A gateway does this by design.</p>
         <category label="SSH" term="SSH"/>
         <category label="Security" term="Security"/>
         <category label="Linux" term="Linux"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Orion Belt vs Teleport — a practical Teleport alternative for SSH PAM]]></title>
-        <id>https://orion-belt.dev/blog/orion-belt-vs-teleport</id>
-        <link href="https://orion-belt.dev/blog/orion-belt-vs-teleport"/>
-        <updated>2026-07-16T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Compare Orion Belt and Teleport for self-hosted privileged access. When a lighter SSH bastion/PAM gateway wins, when Teleport’s broader platform is worth it, plus Boundary and classic bastions.]]></summary>
-        <content type="html"><![CDATA[<p><strong>Short version:</strong> Orion Belt is a self-hosted <strong>SSH access gateway with PAM workflows</strong>. Teleport is a <strong>broad zero-trust access platform</strong>. If you mainly need mediated SSH, recording, JIT, and MFA — without inbound ports on every host or a large ops surface — Orion Belt is the lighter <strong>Teleport alternative</strong>.</p>
-<!-- -->
-<p>This comparison is for practitioners evaluating <strong>open source PAM</strong> / <strong>self-hosted privileged access</strong> options for SSH, not a dunk contest. Licensing differs; verify current Teleport terms for your use case. Orion Belt is open source under the AGPL v3.0 since 1.5.0 (<a class="" href="https://orion-belt.dev/blog/orion-belt-agpl">details</a>).</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="who-should-read-this">Who should read this<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#who-should-read-this" class="hash-link" aria-label="Direct link to Who should read this" title="Direct link to Who should read this" translate="no">​</a></h2>
-<ul>
-<li class="">Teams searching for a <strong>Teleport alternative</strong> focused on SSH</li>
-<li class="">Homelab and SMB operators who find Teleport’s surface area large</li>
-<li class="">Security engineers comparing bastion vs platform approaches</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="side-by-side">Side-by-side<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#side-by-side" class="hash-link" aria-label="Direct link to Side-by-side" title="Direct link to Side-by-side" translate="no">​</a></h2>
-<table><thead><tr><th>Dimension</th><th>Orion Belt</th><th>Teleport</th><th>HashiCorp Boundary</th><th>Traditional bastion</th></tr></thead><tbody><tr><td>Primary job</td><td>SSH PAM / bastion gateway</td><td>Multi-protocol zero-trust access</td><td>Identity-aware session brokering</td><td>Network jump point</td></tr><tr><td>Protocols (typical)</td><td>SSH / SCP (focused)</td><td>SSH, K8s, DB, web, Windows, …</td><td>Many via targets/workers</td><td>Whatever you tunnel</td></tr><tr><td>How targets are reached</td><td><strong>Agents dial out</strong> (reverse SSH)</td><td>Node agents / tunnels / IoT</td><td>Workers / proxies</td><td>Inbound to bastion; often inbound to hosts</td></tr><tr><td>Inbound on targets</td><td>Not required for agent path</td><td>Depends on mode</td><td>Depends on layout</td><td>Common</td></tr><tr><td>Session recording</td><td>Yes (+ live watch)</td><td>Yes</td><td>Yes (with recording path)</td><td>DIY</td></tr><tr><td>JIT / approvals</td><td>Built-in (+ ChatOps)</td><td>Access requests / roles</td><td>Via IdP / workflows</td><td>Rare</td></tr><tr><td>MFA</td><td>TOTP + WebAuthn; FIDO SSH keys</td><td>Strong IdP / MFA story</td><td>Via IdP</td><td>DIY</td></tr><tr><td>Authorization</td><td>ReBAC (+ optional OpenFGA)</td><td>RBAC / roles / traits</td><td>IAM-centric</td><td>OS users / keys</td></tr><tr><td>SSH CA</td><td>Optional built-in</td><td>First-class cert story</td><td>Different model</td><td>Manual / none</td></tr><tr><td>Ops weight</td><td>Smaller SSH-focused deploy</td><td>Larger platform</td><td>Medium–large</td><td>Small but feature-poor</td></tr><tr><td>Hosting</td><td>Self-hosted</td><td>Self-hosted or cloud</td><td>Self-hosted or HCP</td><td>Self-hosted</td></tr></tbody></table>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="architecture-contrast">Architecture contrast<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#architecture-contrast" class="hash-link" aria-label="Direct link to Architecture contrast" title="Direct link to Architecture contrast" translate="no">​</a></h2>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="traditional-bastion">Traditional bastion<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#traditional-bastion" class="hash-link" aria-label="Direct link to Traditional bastion" title="Direct link to Traditional bastion" translate="no">​</a></h3>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">Operator → (SSH) → Bastion → (SSH) → Target</span><br></div></code></pre></div></div>
-<p>You still manage keys, often lack recording/JIT, and frequently still expose SSH somewhere on the path.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="orion-belt">Orion Belt<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#orion-belt" class="hash-link" aria-label="Direct link to Orion Belt" title="Direct link to Orion Belt" translate="no">​</a></h3>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">Operator → Gateway ← (reverse SSH) ← Agent on target</span><br></div></code></pre></div></div>
-<p>The target initiates the tunnel. The gateway brokers sessions, enforces policy, and can record or live-watch. Background: <a class="" href="https://orion-belt.dev/blog/why-reverse-ssh-agents">Why reverse SSH agents</a>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="teleport-shaped-platforms">Teleport-shaped platforms<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#teleport-shaped-platforms" class="hash-link" aria-label="Direct link to Teleport-shaped platforms" title="Direct link to Teleport-shaped platforms" translate="no">​</a></h3>
-<p>Powerful and broad: many protocols, deep identity integration, large feature surface — and correspondingly more to deploy, learn, and operate.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-to-choose-orion-belt">When to choose Orion Belt<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#when-to-choose-orion-belt" class="hash-link" aria-label="Direct link to When to choose Orion Belt" title="Direct link to When to choose Orion Belt" translate="no">​</a></h2>
-<p>Choose Orion Belt if most of these are true:</p>
-<ul>
-<li class="">Privileged access is <strong>mostly SSH</strong></li>
-<li class="">You want <strong>no inbound SSH</strong> on application hosts</li>
-<li class="">You want <strong>recording + live watch + JIT</strong> without a PAM appliance</li>
-<li class="">You prefer <strong>self-hosted</strong>, Linux-first, inspectable code</li>
-<li class="">You accept a <strong>narrower scope</strong> today (OIDC, HA, other protocols on the roadmap)</li>
-</ul>
-<p>Hands-on: <a class="" href="https://orion-belt.dev/docs/quickstart/try-in-10-minutes">Try in 10 minutes</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-teleport-or-similar-is-a-better-fit">When Teleport (or similar) is a better fit<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#when-teleport-or-similar-is-a-better-fit" class="hash-link" aria-label="Direct link to When Teleport (or similar) is a better fit" title="Direct link to When Teleport (or similar) is a better fit" translate="no">​</a></h2>
-<p>Choose Teleport if you need:</p>
-<ul>
-<li class="">First-class <strong>Kubernetes / DB / Windows / web</strong> access in one product now</li>
-<li class="">A large ecosystem and org-wide zero-trust program already centered on that tool</li>
-<li class="">Features Orion Belt has not shipped yet</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-boundary-fits-better">When Boundary fits better<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#when-boundary-fits-better" class="hash-link" aria-label="Direct link to When Boundary fits better" title="Direct link to When Boundary fits better" translate="no">​</a></h2>
-<p>Boundary shines when the center of gravity is <strong>identity + credential brokering</strong> in a HashiCorp world — not “SSH bastion with PAM workflows” as the primary UX.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="security-tradeoffs-reverse-agents">Security tradeoffs (reverse agents)<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#security-tradeoffs-reverse-agents" class="hash-link" aria-label="Direct link to Security tradeoffs (reverse agents)" title="Direct link to Security tradeoffs (reverse agents)" translate="no">​</a></h2>
-<p><strong>Gain:</strong> targets need outbound reachability to the gateway, not inbound SSH from attackers’ scan range.<br>
-<strong>Cost:</strong> offline agents are unreachable; the gateway is a high-value control plane — harden it, encrypt recordings, require MFA for admins.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="seo-style-faq">SEO-style FAQ<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#seo-style-faq" class="hash-link" aria-label="Direct link to SEO-style FAQ" title="Direct link to SEO-style FAQ" translate="no">​</a></h2>
-<p><strong>Is Orion Belt a Teleport alternative?</strong><br>
-<!-- -->For SSH-centric self-hosted PAM/bastion needs, yes. For full multi-protocol zero trust, Teleport remains broader.</p>
-<p><strong>Is Orion Belt open source?</strong><br>
-<!-- -->Yes, since 1.5.0: GNU AGPL v3.0 only, an OSI-approved license. Free to use, self-host and run commercially; if you distribute it or offer a modified version over a network, you publish your source under the same license. Releases 1.0 to 1.4 were Apache 2.0 + Commons Clause.</p>
-<p><strong>Can I migrate from a jump host?</strong><br>
-<!-- -->Yes: enroll agents, move humans to <code>user+host@gateway</code>, turn on recording, then tighten inbound SSH. See <a class="" href="https://orion-belt.dev/blog/bastion-vs-pam">bastion vs PAM</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="try-before-you-debate">Try before you debate<a href="https://orion-belt.dev/blog/orion-belt-vs-teleport#try-before-you-debate" class="hash-link" aria-label="Direct link to Try before you debate" title="Direct link to Try before you debate" translate="no">​</a></h2>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token function" style="color:#d73a49">git</span><span class="token plain"> clone https://github.com/orion-belt-dev/orion-belt.git</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token builtin class-name">cd</span><span class="token plain"> orion-belt</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">./scripts/docker-quickstart.sh</span><br></div></code></pre></div></div>
-<p><a class="" href="https://orion-belt.dev/docs/introduction">Documentation</a> · <a href="https://github.com/orion-belt-dev/orion-belt" target="_blank" rel="noopener noreferrer" class="">GitHub</a> · <a href="https://discord.gg/w62S8jxTHJ" target="_blank" rel="noopener noreferrer" class="">Discord</a></p>]]></content>
-        <author>
-            <name>Orion Belt</name>
-            <uri>https://orion-belt.dev</uri>
-        </author>
-        <category label="SSH" term="SSH"/>
-        <category label="PAM" term="PAM"/>
-        <category label="Teleport" term="Teleport"/>
-        <category label="Self-hosted" term="Self-hosted"/>
     </entry>
 </feed>

@@ -59,6 +59,7 @@ Key facts:
 
 ## Releases
 
+- [Orion Belt 1.8.1](https://orion-belt.dev/blog/orion-belt-v1-8-1): security release, fixes injection in agent install scripts and Kubernetes manifests
 - [Orion Belt 1.8](https://orion-belt.dev/blog/orion-belt-v1-8): SSO provisioning and group mappings, access roles, command rules, live anomaly thresholds
 - [Orion Belt 1.7](https://orion-belt.dev/blog/orion-belt-v1-7): OIDC single sign-on, change tickets with Jira, SIEM forwarding, capability definitions
 - [Orion Belt 1.6](https://orion-belt.dev/blog/orion-belt-v1-6): Kubernetes clusters and RDP/VNC relays from Add agent, notification settings, readable PDF reports
