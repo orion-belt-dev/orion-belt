@@ -344,7 +344,7 @@ func TestOIDC_CallbackRefusals(t *testing.T) {
 		{"expired token", func() { idp.tamper = func(m map[string]any) { m["exp"] = time.Now().Add(-time.Hour).Unix() } }, nil, ssoErrInvalid},
 		{"no second factor", func() { idp.claims["amr"] = []string{"pwd"} }, nil, ssoErrMFA},
 		{"no username claim", func() { delete(idp.claims, "preferred_username") }, nil, ssoErrNoAccount},
-		{"unknown user", func() { idp.claims["preferred_username"] = "mallory" }, nil, ssoErrNoAccount},
+		{"unknown user", func() { idp.claims["preferred_username"], idp.claims["sub"] = "mallory", "sub-mallory" }, nil, ssoErrNoAccount},
 	}
 	for _, tc := range cases {
 		if got := run(tc.setup, tc.mangle); got != tc.want {

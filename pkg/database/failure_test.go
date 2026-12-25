@@ -57,9 +57,12 @@ func TestEveryMethodReportsDriverFailure(t *testing.T) {
 			_, err := pg.SetMachineConnection(ctx, "x", true, nil)
 			return err
 		},
-		"DeleteMachine":      func() error { return pg.DeleteMachine(ctx, "x") },
-		"ListMachines":       func() error { _, err := pg.ListMachines(ctx, 1, 0); return err },
-		"ListActiveMachines": func() error { _, err := pg.ListActiveMachines(ctx); return err },
+		"GetUserByIdPIdentity": func() error { _, err := pg.GetUserByIdPIdentity(ctx, "i", "s"); return err },
+		"BindIdPIdentity":      func() error { _, err := pg.BindIdPIdentity(ctx, "x", "i", "s"); return err },
+		"UnbindIdPIdentities":  func() error { _, err := pg.UnbindIdPIdentities(ctx, "x"); return err },
+		"DeleteMachine":        func() error { return pg.DeleteMachine(ctx, "x") },
+		"ListMachines":         func() error { _, err := pg.ListMachines(ctx, 1, 0); return err },
+		"ListActiveMachines":   func() error { _, err := pg.ListActiveMachines(ctx); return err },
 		"ListMachineSessions": func() error {
 			_, err := pg.ListMachineSessions(ctx, "x")
 			return err

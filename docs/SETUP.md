@@ -127,6 +127,13 @@ auth:
 - Each sign-in is audited as `auth.login.oidc`, with the provider's issuer and
   subject. A verified identity with no matching user, a missing claim or a
   missing second factor is audited as `auth.login.oidc.denied`.
+- A user's first single sign-on links the account to the provider's subject
+  (audited as `user.sso.link`). After that the subject decides who signs in:
+  renaming someone at the provider does not change their Orion Belt account,
+  and a different subject with the same username is refused with reason
+  `identity_mismatch`. If a person's provider account was replaced, unlink
+  them with `orion-belt-server user unlink-sso <username>`; `--all` unlinks
+  everyone, for a provider that issued new subjects.
 - A sign-in has to finish on the gateway it started on (its state is kept in
   memory for ten minutes).
 

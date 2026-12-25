@@ -162,6 +162,15 @@ type Store interface {
 	UpdateIdPRefreshToken(ctx context.Context, userID string, version int64, sealed []byte, polledAt time.Time) (bool, error)
 	// DeleteIdPRefreshToken deletes the version read; false when it changed.
 	DeleteIdPRefreshToken(ctx context.Context, userID string, version int64) (bool, error)
+	// GetUserByIdPIdentity returns the user bound to a provider identity.
+	GetUserByIdPIdentity(ctx context.Context, issuer, subject string) (*common.User, error)
+	// BindIdPIdentity binds a provider identity to a user who has none for
+	// that issuer. bound is true when this call created the binding;
+	// ErrIdentityBound means the user, or the identity, is bound otherwise.
+	BindIdPIdentity(ctx context.Context, userID, issuer, subject string) (bound bool, err error)
+	// UnbindIdPIdentities removes a user's bindings, or everyone's when
+	// userID is empty, and returns how many there were.
+	UnbindIdPIdentities(ctx context.Context, userID string) (int64, error)
 	// WithIdPPollLock runs fn while holding a lock shared by every replica,
 	// so one poll round runs at a time. ran is false when another replica
 	// holds it.

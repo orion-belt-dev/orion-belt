@@ -312,6 +312,7 @@ func (s *PostgresStore) Migrate(ctx context.Context) error {
 	migrations = append(migrations, anomalyMigrations...)
 	migrations = append(migrations, commandMigrations...)
 	migrations = append(migrations, idpPollMigrations...)
+	migrations = append(migrations, idpIdentityMigrations...)
 	migrations = append(migrations, machineStateMigrations...)
 
 	for _, migration := range migrations {

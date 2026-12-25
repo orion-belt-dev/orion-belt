@@ -50,6 +50,7 @@ const (
 	ssoErrNoAccount   = "no_account"
 	ssoErrMFA         = "mfa_required"
 	ssoErrBusy        = "busy"
+	ssoErrIdentity    = "identity_mismatch"
 )
 
 type oidcPending struct {
@@ -388,14 +389,10 @@ func (s *APIServer) oidcCallback(c *gin.Context) {
 	meta["username"] = username
 	_, hasGroups := claims[s.oidc.cfg.GroupsClaim]
 	groups := common.IdPGroupsFromClaim(claims[s.oidc.cfg.GroupsClaim])
-	user, err := s.store.GetUserByUsername(c.Request.Context(), username)
-	if errors.Is(err, database.ErrNotFound) {
-		var refusal string
-		if user, refusal = s.provisionOIDCUser(c, username, claims, groups, meta); refusal != "" {
-			ssoRedirect(c, refusal)
-			return
-		}
-		err = nil
+	user, refusal, err := s.oidcUser(c, idToken, username, claims, groups, meta)
+	if refusal != "" {
+		ssoRedirect(c, refusal)
+		return
 	}
 	if err != nil {
 		s.logger.Error("OIDC user lookup failed: %v", err)
@@ -431,6 +428,46 @@ func (s *APIServer) oidcCallback(c *gin.Context) {
 	})
 	c.Header("Cache-Control", "no-store")
 	c.Redirect(http.StatusFound, "/ui/login?code="+url.QueryEscape(bootstrap))
+}
+
+// oidcUser returns the account an ID token signs in to. The provider's subject
+// decides once an account is bound to one: people can often change the
+// username claim, so it only picks the account for a first sign-in, which
+// binds the two. A non-empty refusal is the code to send the browser back with.
+func (s *APIServer) oidcUser(c *gin.Context, idToken *oidc.IDToken, username string, claims map[string]any, groups []string, meta map[string]interface{}) (*common.User, string, error) {
+	ctx := c.Request.Context()
+	user, err := s.store.GetUserByIdPIdentity(ctx, idToken.Issuer, idToken.Subject)
+	if err == nil || !errors.Is(err, database.ErrNotFound) {
+		return user, "", err
+	}
+	user, err = s.store.GetUserByUsername(ctx, username)
+	if errors.Is(err, database.ErrNotFound) {
+		var refusal string
+		if user, refusal = s.provisionOIDCUser(c, username, claims, groups, meta); refusal != "" {
+			return nil, refusal, nil
+		}
+		err = nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	bound, err := s.store.BindIdPIdentity(ctx, user.ID, idToken.Issuer, idToken.Subject)
+	if errors.Is(err, database.ErrIdentityBound) {
+		meta["reason"] = "identity_mismatch"
+		s.recordAuditAs(c, "", "auth.login.oidc.denied", "user:"+user.ID, meta)
+		return nil, ssoErrIdentity, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	if bound {
+		s.recordAuditAs(c, user.ID, "user.sso.link", "user:"+user.ID, map[string]interface{}{
+			"username": user.Username,
+			"issuer":   idToken.Issuer,
+			"subject":  idToken.Subject,
+		})
+	}
+	return user, "", nil
 }
 
 // oidcUsername reads the claim a login is matched on. An email claim counts
