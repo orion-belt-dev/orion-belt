@@ -1693,6 +1693,10 @@ func (s *Server) DisconnectAgent(machineID string) error {
 	return nil
 }
 
+// maxAgentOutput caps the output of an admin's agent command, which is kept
+// in memory and returned as JSON.
+const maxAgentOutput = 4 << 20
+
 // SendAgentCommand opens a session to a connected agent and runs a control/exec command.
 func (s *Server) SendAgentCommand(machineID, command string) ([]byte, error) {
 	s.agentsMu.RLock()
@@ -1721,20 +1725,26 @@ func (s *Server) SendAgentCommand(machineID, command string) ([]byte, error) {
 		return nil, fmt.Errorf("command rejected by agent")
 	}
 
-	var buf strings.Builder
-	done := make(chan struct{})
+	var out []byte
+	done := make(chan error, 1)
 	go func() {
-		io.Copy(&buf, channel)
-		close(done)
+		var err error
+		out, err = io.ReadAll(io.LimitReader(channel, maxAgentOutput+1))
+		done <- err
 	}()
 
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			return nil, fmt.Errorf("read agent output: %w", err)
+		}
 	case <-time.After(agentCommandTimeout):
 		return nil, fmt.Errorf("agent command timed out")
 	}
-
-	return []byte(buf.String()), nil
+	if len(out) > maxAgentOutput {
+		return nil, fmt.Errorf("agent command output is over %d MB", maxAgentOutput>>20)
+	}
+	return out, nil
 }
 
 func resolveDirWithCreate(path, fallback string, logger *common.Logger) string {

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -725,4 +726,61 @@ func TestSSHKeys_CannotDeleteAnotherUsersKey(t *testing.T) {
 		t.Fatalf("alice has %d keys after others tried to delete hers, want 1", len(l))
 	}
 	e.expect(e.do("DELETE", "/api/v1/ssh-keys/"+id, e.aliceKey, nil), 200)
+}
+
+// A download is passed on as it arrives: it may be larger than what the
+// gateway keeps of a command's output, and one that breaks off fails.
+func TestFiles_DownloadStreams(t *testing.T) {
+	e := newEnv(t, nil)
+	e.grant(e.alice, "root")
+	prev := maxExecOutput
+	maxExecOutput = 1 << 20
+	t.Cleanup(func() { maxExecOutput = prev })
+	big := bytes.Repeat([]byte("0123456789abcdef"), 1<<17)
+	encoded := base64.StdEncoding.EncodeToString(big)
+	var status uint32
+	e.withAgentBridge(func(cmd string, _ []byte) (string, uint32) {
+		switch {
+		case strings.Contains(cmd, "/empty"):
+			return "", 0
+		case strings.Contains(cmd, "/missing"):
+			return "", 1
+		}
+		return encoded, status
+	})
+	const url = "/api/v1/files/download?machine=web-01&path="
+
+	r := e.do("GET", url+"/big", e.aliceKey, nil)
+	e.expect(r, 200)
+	if !bytes.Equal(r.body, big) {
+		t.Errorf("download returned %d bytes, want %d", len(r.body), len(big))
+	}
+	sum := sha256.Sum256(big)
+	if m := e.lastAudit("files.download").Metadata; m["size"] != float64(len(big)) || m["sha256"] != hex.EncodeToString(sum[:]) {
+		t.Errorf("audit = %v", m)
+	}
+	r = e.do("GET", url+"/empty", e.aliceKey, nil)
+	e.expect(r, 200)
+	if len(r.body) != 0 || !strings.Contains(r.hdr.Get("Content-Disposition"), "filename=empty") {
+		t.Errorf("empty file = %q %v", r.body, r.hdr)
+	}
+	e.expect(e.do("GET", url+"/missing", e.aliceKey, nil), 502)
+
+	// A read error after part of the file went out must not look complete.
+	status = 1
+	srv := httptest.NewServer(e.srv.router)
+	defer srv.Close()
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+url+"/big", nil)
+	req.Header.Set("X-API-Key", e.aliceKey)
+	resp, err := http.DefaultClient.Do(req)
+	if err == nil {
+		_, err = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+	}
+	if err == nil {
+		t.Error("a download that failed on the host ended normally")
+	}
+
+	// Output that is kept in memory is capped.
+	e.expect(e.do("GET", "/api/v1/files/list?machine=web-01&path=/big", e.aliceKey, nil), 502)
 }
