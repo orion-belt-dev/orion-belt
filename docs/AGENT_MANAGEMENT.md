@@ -15,7 +15,24 @@ admin or operator, and is audited as `agent.command`.
 
 The same commands go through `POST /api/v1/admin/agents/{machine_id}/command`
 with `{"command": "orion:reload"}`, `orion:drain [seconds]`, `orion:undrain`
-or `orion:update <url> <sha256> [drain-seconds]`.
+or `orion:update <url> <sha256> [drain-seconds]`. They need the admin or
+operator role: the gateway and the agent both refuse an `orion:*` command sent
+in a user's session, and the gateway audits it as `session.command.denied`.
+
+## Pause, revoke and archive
+
+A machine's admin state says whether it may be used. It is separate from
+whether the agent is connected, and an agent that reconnects does not change it.
+
+| State | New sessions, tunnels, `kubectl` | Agent |
+|---|---|---|
+| `active` | allowed | connects |
+| `paused` | refused | stays connected; running sessions continue |
+| `revoked`, `archived` | refused | disconnected and refused, which ends its running sessions |
+
+Set it on the console's **Agents** page, with `oadmin machines update <machine>
+--state paused`, or with `PUT /api/v1/admin/machines/{id}` and
+`{"admin_state": "paused"}`. Setting `active` undoes any of the others.
 
 ## Reload
 

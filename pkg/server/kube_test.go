@@ -296,6 +296,19 @@ func (h *harness) kubectlEcho(t *testing.T, cluster, msg string) (string, error)
 	return string(got), err
 }
 
+func TestKube_PausedCluster(t *testing.T) {
+	h := startHarness(t, nil)
+	h.connectKubeAgent(t, newStubCluster())
+	h.grantK8s(t, []string{"payments/edit"}, nil)
+	h.setState(t, common.MachineStatePaused)
+	if _, err := h.kubectlEcho(t, h.machine.Name, "x"); err == nil || !strings.Contains(err.Error(), "paused by an administrator") {
+		t.Errorf("kubectl on a paused cluster = %v", err)
+	}
+	if got := h.auditActions(t, "k8s.access.denied"); len(got) != 1 {
+		t.Errorf("denials audited = %v", got)
+	}
+}
+
 func TestKube_KubectlRelay(t *testing.T) {
 	h := startHarness(t, nil)
 

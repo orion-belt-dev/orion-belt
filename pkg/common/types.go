@@ -133,7 +133,9 @@ type SSHCertFilter struct {
 	Active    *bool  // nil = any, true = not revoked and not expired, false = revoked or expired
 }
 
-// Machine represents a target machine
+// Machine represents a target machine. IsActive is true while it takes
+// sessions: its agent is connected and AdminState (active, paused, revoked or
+// archived, set only by admins) is active.
 type Machine struct {
 	ID         string            `json:"id"`
 	Name       string            `json:"name"`
@@ -142,6 +144,7 @@ type Machine struct {
 	Tags       map[string]string `json:"tags"`
 	AgentID    string            `json:"agent_id"`
 	IsActive   bool              `json:"is_active"`
+	AdminState string            `json:"admin_state"`
 	LastSeenAt *time.Time        `json:"last_seen_at,omitempty"`
 	CreatedAt  time.Time         `json:"created_at"`
 	UpdatedAt  time.Time         `json:"updated_at"`
@@ -352,14 +355,15 @@ func NewUser(username, email, publicKey string, isAdmin bool) *User {
 func NewMachine(name, hostname string, port int, tags map[string]string) *Machine {
 	now := time.Now()
 	return &Machine{
-		ID:        uuid.New().String(),
-		Name:      name,
-		Hostname:  hostname,
-		Port:      port,
-		Tags:      tags,
-		IsActive:  false,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:         uuid.New().String(),
+		Name:       name,
+		Hostname:   hostname,
+		Port:       port,
+		Tags:       tags,
+		IsActive:   false,
+		AdminState: MachineStateActive,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 }
 

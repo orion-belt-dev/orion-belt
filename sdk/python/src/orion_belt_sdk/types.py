@@ -78,6 +78,7 @@ class Machine(TypedDict, total=False):
     tags: dict[str, str]
     agent_id: str
     is_active: bool
+    admin_state: str
     last_seen_at: str
     created_at: str
     updated_at: str
@@ -799,6 +800,7 @@ class UpdateMachineRequest(TypedDict, total=False):
     tags: dict[str, str]
     agent_id: str
     is_active: bool
+    admin_state: str
 
 
 class GrantPermissionRequest(TypedDict, total=False):

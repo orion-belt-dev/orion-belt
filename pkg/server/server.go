@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -552,6 +553,10 @@ func (s *Server) handleAgentCertAuth(conn ssh.ConnMetadata, cert *ssh.Certificat
 		s.logger.Warn("Agent cert auth: unknown machine %s", conn.User())
 		return nil, fmt.Errorf("authentication failed")
 	}
+	if !machine.AgentAllowed() {
+		s.logger.Warn("Agent cert auth: machine %s is %s", machine.Name, machine.AdminState)
+		return nil, fmt.Errorf("authentication failed")
+	}
 
 	return &ssh.Permissions{
 		Extensions: map[string]string{
@@ -580,6 +585,16 @@ func (s *Server) handleLegacyPublicKeyAuth(conn ssh.ConnMetadata, key ssh.Public
 	if s.config.Auth.MFARequired && !user.MFAEnabled {
 		s.logger.Warn("SSH denied for %s: MFA enrollment required", username)
 		return nil, fmt.Errorf("mfa enrollment required")
+	}
+
+	// An agent without a certificate signs in as the user its machine names.
+	switch machine, err := s.store.GetMachineByName(context.Background(), user.Username); {
+	case err == nil && machine.AgentID == user.ID && !machine.AgentAllowed():
+		s.logger.Warn("Agent auth: machine %s is %s", machine.Name, machine.AdminState)
+		return nil, fmt.Errorf("authentication failed")
+	case err != nil && !errors.Is(err, database.ErrNotFound):
+		s.logger.Error("Agent auth: machine lookup for %s failed: %v", user.Username, err)
+		return nil, fmt.Errorf("authentication failed")
 	}
 
 	// Store user info in permissions
@@ -628,14 +643,24 @@ func (s *Server) handleAgentConnection(sshConn *ssh.ServerConn, chans <-chan ssh
 	}
 	metrics.Default.SetAgentsConnected(int64(agentCount))
 
-	// Update machine status
+	// Record the connection, and read the admin state again now that
+	// DisconnectAgent can find this agent: a revoke that landed since it
+	// authenticated closes the connection here.
 	ctx := context.Background()
 	now := time.Now()
-	machine.IsActive = true
-	machine.LastSeenAt = &now
-	s.store.UpdateMachine(ctx, machine)
-
-	s.logger.Info("Agent registered: %s", machine.Name)
+	state, err := s.store.SetMachineConnection(ctx, machine.ID, true, &now)
+	switch {
+	case errors.Is(err, database.ErrNotFound):
+		s.logger.Warn("Agent %s: its machine was deleted; closing the connection", machine.Name)
+		sshConn.Close()
+	case err != nil:
+		s.logger.Error("Failed to record agent %s as connected: %v", machine.Name, err)
+	case !common.MachineStateAllowsAgent(state):
+		s.logger.Warn("Agent %s: its machine is %s; closing the connection", machine.Name, state)
+		sshConn.Close()
+	default:
+		s.logger.Info("Agent registered: %s", machine.Name)
+	}
 
 	// Handle global requests (keepalive + host-cert renewal)
 	go func() {
@@ -696,9 +721,9 @@ func (s *Server) handleAgentConnection(sshConn *ssh.ServerConn, chans <-chan ssh
 		return
 	}
 
-	// Update machine status
-	machine.IsActive = false
-	s.store.UpdateMachine(ctx, machine)
+	if _, err := s.store.SetMachineConnection(ctx, machine.ID, false, nil); err != nil && !errors.Is(err, database.ErrNotFound) {
+		s.logger.Error("Failed to record agent %s as disconnected: %v", machine.Name, err)
+	}
 
 	s.logger.Info("Agent disconnected: %s", machine.Name)
 }
@@ -979,18 +1004,21 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 
 	authSpan.End()
 
+	if !machine.SessionsAllowed() {
+		tracing.SetAttributes(span, attribute.String("orion.target.admin_state", machine.AdminState))
+		span.SetStatus(codes.Error, "machine "+machine.AdminState)
+		clientChannel.Write([]byte(fmt.Sprintf("Machine %s is %s by an administrator\n", machineName, machine.AdminState)))
+		clientChannel.SendRequest("exit-status", false, []byte{0, 0, 0, 1})
+		return
+	}
+
 	// Get agent connection
 	s.agentsMu.RLock()
 	agentConn, exists := s.agents[machine.ID]
 	s.agentsMu.RUnlock()
 
-	if !exists || !machine.IsActive {
-		// "Agent not connected" and "machine deactivated" look identical to
-		// the user but mean different things to an operator reading a trace.
-		tracing.SetAttributes(span,
-			attribute.Bool("orion.agent.connected", exists),
-			attribute.Bool("orion.target.active", machine.IsActive),
-		)
+	if !exists {
+		tracing.SetAttributes(span, attribute.Bool("orion.agent.connected", false))
 		span.SetStatus(codes.Error, "machine unavailable")
 		clientChannel.Write([]byte("Machine is not available\n"))
 		clientChannel.SendRequest("exit-status", false, []byte{0, 0, 0, 1})
@@ -1396,6 +1424,13 @@ func (s *Server) handleAgentCertRenewal(req *ssh.Request, machine *common.Machin
 	}
 	if fp := sshConn.Permissions.Extensions["pubkey_fp"]; fp != "" && ssh.FingerprintSHA256(pub) != fp {
 		req.Reply(false, []byte("public key mismatch"))
+		return
+	}
+	// machine dates from when the agent connected; it may be gone since.
+	current, err := s.store.GetMachine(context.Background(), machine.ID)
+	if err != nil || !current.AgentAllowed() {
+		s.logger.Warn("agent cert renewal for %s refused: machine deleted, revoked or archived", machine.Name)
+		req.Reply(false, []byte("machine may not connect"))
 		return
 	}
 	cert, err := s.ca.IssueHostCert(context.Background(), machine.ID, []string{machine.Name}, pub, s.ca.HostCertTTL())

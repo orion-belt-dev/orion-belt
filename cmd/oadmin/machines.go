@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/orion-belt-dev/orion-belt/pkg/cliflags"
+	"github.com/orion-belt-dev/orion-belt/pkg/common"
 	"github.com/orion-belt-dev/orion-belt/pkg/sdk"
 	"github.com/spf13/cobra"
 )
@@ -93,14 +94,19 @@ already running.`,
 		newPort     int
 		newAgentID  string
 		newTags     []string
+		newState    string
 		enable      bool
 		disable     bool
 	)
 	update := &cobra.Command{
 		Use:   "update [name|machine-id]",
 		Short: "Update a machine",
-		Long:  `Changes a machine's name, address, port, agent, tags, or active state. Unset flags are left untouched.`,
-		Args:  cobra.ExactArgs(1),
+		Long: `Changes a machine's name, address, port, agent, tags, or admin state. Unset flags are left untouched.
+
+A paused machine takes no new sessions; its agent stays connected. A revoked or
+archived machine also refuses its agent. Setting the state to active undoes
+any of them.`,
+		Args: cobra.ExactArgs(1),
 		Run: func(cmd *cobra.Command, args []string) {
 			client := api()
 			machineID, err := resolveMachineID(client, args[0])
@@ -132,18 +138,17 @@ already running.`,
 				req.Tags = &tagMap
 			}
 			switch {
-			case enable && disable:
-				cliflags.Fatalf("--enable and --disable are mutually exclusive")
 			case enable:
-				active := true
-				req.IsActive = &active
+				newState = common.MachineStateActive
 			case disable:
-				active := false
-				req.IsActive = &active
+				newState = common.MachineStatePaused
+			}
+			if newState != "" {
+				req.AdminState = &newState
 			}
 			if req.Name == nil && req.Hostname == nil && req.Port == nil &&
-				req.AgentID == nil && req.Tags == nil && req.IsActive == nil {
-				cliflags.Fatalf("nothing to update: pass --name, --hostname, --port, --agent-id, --tag, --enable, or --disable")
+				req.AgentID == nil && req.Tags == nil && req.AdminState == nil {
+				cliflags.Fatalf("nothing to update: pass --name, --hostname, --port, --agent-id, --tag, --state, --enable, or --disable")
 			}
 
 			machine, err := client.UpdateMachine(ctx(), machineID, req)
@@ -162,15 +167,17 @@ already running.`,
 	update.Flags().IntVar(&newPort, "port", 22, "new SSH port")
 	update.Flags().StringVar(&newAgentID, "agent-id", "", "new agent identity")
 	update.Flags().StringArrayVar(&newTags, "tag", nil, "replacement tag as key=value (repeatable; replaces all tags)")
-	update.Flags().BoolVar(&enable, "enable", false, "mark the machine active")
-	update.Flags().BoolVar(&disable, "disable", false, "mark the machine inactive")
+	update.Flags().BoolVar(&enable, "enable", false, "same as --state active")
+	update.Flags().BoolVar(&disable, "disable", false, "same as --state paused")
+	update.Flags().StringVar(&newState, "state", "", "admin state: active, paused, revoked or archived")
+	update.MarkFlagsMutuallyExclusive("state", "enable", "disable")
 	machines.AddCommand(update)
 
 	var archive bool
 	del := &cobra.Command{
 		Use:   "delete [name|machine-id]",
 		Short: "Delete a machine",
-		Long:  `Removes a machine. With --archive the record is retained and marked inactive, which keeps its sessions and audit trail attributable.`,
+		Long:  `Removes a machine. With --archive the record is retained, which keeps its sessions and audit trail attributable, and its agent is refused.`,
 		Args:  cobra.ExactArgs(1),
 		Run: func(cmd *cobra.Command, args []string) {
 			client := api()
@@ -210,10 +217,10 @@ func runMachinesList(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	table := cliflags.NewTable("ID", "NAME", "HOSTNAME", "PORT", "ACTIVE", "TAGS", "LAST SEEN")
+	table := cliflags.NewTable("ID", "NAME", "HOSTNAME", "PORT", "ACTIVE", "STATE", "TAGS", "LAST SEEN")
 	for _, machine := range machines {
 		table.Row(cliflags.Short(machine.ID), machine.Name, machine.Hostname, machine.Port,
-			cliflags.YesNo(machine.IsActive), cliflags.FormatTags(machine.Tags), cliflags.FormatTimePtr(machine.LastSeenAt))
+			cliflags.YesNo(machine.IsActive), machine.AdminState, cliflags.FormatTags(machine.Tags), cliflags.FormatTimePtr(machine.LastSeenAt))
 	}
 	table.Flush()
 }
@@ -241,6 +248,7 @@ func runMachinesGet(cmd *cobra.Command, args []string) {
 	cliflags.Print("Port:      %d", machine.Port)
 	cliflags.Print("Agent:     %s", cliflags.OrDash(machine.AgentID))
 	cliflags.Print("Active:    %s", cliflags.YesNo(machine.IsActive))
+	cliflags.Print("State:     %s", machine.AdminState)
 	cliflags.Print("Tags:      %s", cliflags.FormatTags(machine.Tags))
 	cliflags.Print("Last seen: %s", cliflags.FormatTimePtr(machine.LastSeenAt))
 	cliflags.Print("Created:   %s", cliflags.FormatTime(machine.CreatedAt))

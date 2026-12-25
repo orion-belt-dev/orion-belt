@@ -300,8 +300,9 @@ func TestMachines_CRUD(t *testing.T) {
 	}
 
 	now := time.Now()
-	got.IsActive = true
-	got.LastSeenAt = &now
+	if state, err := f.pg.SetMachineConnection(f.ctx, got.ID, true, &now); err != nil || state != common.MachineStateActive {
+		t.Fatalf("SetMachineConnection = %q, %v", state, err)
+	}
 	got.AgentID = "agent-1"
 	got.Tags = map[string]string{"env": "staging"}
 	if err := f.pg.UpdateMachine(f.ctx, got); err != nil {

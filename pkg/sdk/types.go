@@ -511,7 +511,10 @@ type UpdateMachineRequest struct {
 	Port     *int               `json:"port,omitempty"`
 	Tags     *map[string]string `json:"tags,omitempty"`
 	AgentID  *string            `json:"agent_id,omitempty"`
-	IsActive *bool              `json:"is_active,omitempty"`
+	// IsActive pauses (false) or resumes (true); AdminState can say more.
+	IsActive *bool `json:"is_active,omitempty"`
+	// AdminState is active, paused, revoked or archived.
+	AdminState *string `json:"admin_state,omitempty"`
 }
 
 // GrantPermissionRequest is the admin payload for new permissions.

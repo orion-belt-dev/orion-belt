@@ -71,6 +71,7 @@ export type Machine = {
   tags?: Record<string, string>;
   agent_id?: string;
   is_active?: boolean;
+  admin_state?: string;
   last_seen_at?: string;
   created_at?: string;
   updated_at?: string;
@@ -777,6 +778,7 @@ export type UpdateMachineRequest = {
   tags?: Record<string, string>;
   agent_id?: string;
   is_active?: boolean;
+  admin_state?: string;
 };
 
 export type GrantPermissionRequest = {

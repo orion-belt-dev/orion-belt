@@ -100,6 +100,7 @@ prints backup codes once, for the same reason.
 | `oadmin requests list` / `approve <id>` / `reject <id>` | Review pending access requests |
 | `oadmin users list` / `get` / `create` / `update` / `delete` | Manage accounts |
 | `oadmin machines list` / `get` / `create` / `update` / `delete` | Manage target machines |
+| `oadmin machines update <machine> --state active\|paused\|revoked\|archived` | Block a machine or its agent ([AGENT_MANAGEMENT.md](AGENT_MANAGEMENT.md#pause-revoke-and-archive)) |
 | `oadmin machines kube-reconcile <cluster> [--apply]` | Check (or fix) a cluster's Kubernetes bindings against its k8s grants |
 | `oadmin permissions list [--user\|--machine]` / `grant` / `update` / `revoke` | Manage standing access |
 | `oadmin permissions bulk-grant --user … --machine … [--access-type …]` / `bulk-revoke <id>…` | Grant to every user × machine pair (up to 500), or revoke several grants |

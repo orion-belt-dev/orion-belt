@@ -128,6 +128,11 @@ func (s *APIServer) terminalWS(c *gin.Context) {
 		return
 	}
 
+	if !m.SessionsAllowed() {
+		c.JSON(http.StatusForbidden, gin.H{"error": "machine unavailable", "reason": "the machine is " + m.AdminState + " by an administrator"})
+		return
+	}
+
 	if s.recorder == nil {
 		s.logger.Error("web terminal: recorder not configured; refusing session without audit trail")
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "session recording unavailable"})
@@ -474,6 +479,9 @@ func (s *APIServer) execOnMachine(c *gin.Context, machineName, remoteUser string
 	if d := common.CheckCommandRules(c.Request.Context(), s.store, m, command, false); !d.Allowed {
 		s.auditCommandDenied(c, userID.(string), m, remoteUser, command, d)
 		return res, fmt.Errorf("%w: %s", errExecDenied, d.Reason)
+	}
+	if !m.SessionsAllowed() {
+		return res, fmt.Errorf("%w: the machine is %s by an administrator", errExecDenied, m.AdminState)
 	}
 	channel, reqs, err := s.terminalBridge.OpenAgentSession(m.ID, remoteUser)
 	if err != nil {

@@ -27,6 +27,9 @@ type Store interface {
 	GetMachine(ctx context.Context, id string) (*common.Machine, error)
 	GetMachineByName(ctx context.Context, name string) (*common.Machine, error)
 	UpdateMachine(ctx context.Context, machine *common.Machine) error
+	// SetMachineConnection records an agent connecting or disconnecting and
+	// returns the machine's admin state, touching no admin-editable field.
+	SetMachineConnection(ctx context.Context, id string, connected bool, seenAt *time.Time) (string, error)
 	DeleteMachine(ctx context.Context, id string) error
 	ListMachines(ctx context.Context, limit, offset int) ([]*common.Machine, error)
 	ListActiveMachines(ctx context.Context) ([]*common.Machine, error)

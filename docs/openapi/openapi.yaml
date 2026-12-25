@@ -3865,7 +3865,13 @@ components:
           type: object
           additionalProperties: { type: string }
         agent_id: { type: string }
-        is_active: { type: boolean }
+        is_active:
+          type: boolean
+          description: The machine takes sessions; its agent is connected and admin_state is active.
+        admin_state:
+          type: string
+          enum: [active, paused, revoked, archived]
+          description: Set by admins only. paused blocks new sessions; revoked and archived also refuse the agent.
         last_seen_at:
           type: string
           format: date-time
@@ -3894,7 +3900,13 @@ components:
           type: object
           additionalProperties: { type: string }
         agent_id: { type: string }
-        is_active: { type: boolean }
+        is_active:
+          type: boolean
+          description: Older form of admin_state; false pauses, true resumes. 409 on a revoked or archived machine.
+        admin_state:
+          type: string
+          enum: [active, paused, revoked, archived]
+          description: revoked and archived disconnect the agent.
     KubeBinding:
       type: object
       properties:
