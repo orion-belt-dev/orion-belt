@@ -89,8 +89,12 @@ jobs:
             fi
             echo "NFPM_KEY_FILE=$RUNNER_TEMP/nfpm-key.asc" >>"$GITHUB_ENV"
           fi
-          # apk signatures are RSA: optional; without it the apk index is
-          # unsigned and install.sh installs verified release files instead.
+          # The RSA key signs the apk packages and checksums.txt.rsa.sig, which
+          # install.ps1 needs, so a signed release cannot go out without it.
+          if [ -n "$FPR" ] && [ -z "$APK_RSA_PRIVATE_KEY" ]; then
+            echo "::error::Set the APK_RSA_PRIVATE_KEY secret: install.ps1 refuses a release without checksums.txt.rsa.sig."
+            exit 1
+          fi
           if [ -n "$APK_RSA_PRIVATE_KEY" ]; then
             printf '%s\n' "$APK_RSA_PRIVATE_KEY" >"$RUNNER_TEMP/apk.rsa"
             echo "NFPM_APK_KEY_FILE=$RUNNER_TEMP/apk.rsa" >>"$GITHUB_ENV"

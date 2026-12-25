@@ -84,8 +84,10 @@ Signatures:
 - Every package and archive has a detached binary GPG signature `<file>.sig`
   (pacman checks package `.sig` files of this form).
 - `.deb` files carry an embedded signature (`_gpgorigin`); `.rpm` files a native
-  RPM signature (`rpm -K`); `.apk` files an RSA signature when
-  `APK_RSA_PRIVATE_KEY` is set.
+  RPM signature (`rpm -K`); `.apk` files an RSA signature.
+- `checksums.txt.rsa.sig` is an RSA signature of `checksums.txt` by the key that
+  signs the `.apk` files. `install.ps1` pins that key and checks it, since
+  Windows has no `gpg`; `-AllowUnsigned` skips the check.
 - `orion-belt-release-key.asc`: the public key.
 
 Build provenance (releases after v1.4.0):
@@ -186,7 +188,7 @@ Repository secrets on `orion-belt-dev/orion-belt`:
 |--------|---------|
 | `GPG_PRIVATE_KEY` | packaging private key (armored or base64); signs checksums, packages, archives and the repository metadata |
 | `GPG_PASSPHRASE` | its passphrase (empty for an unprotected key) |
-| `APK_RSA_PRIVATE_KEY` | optional: `openssl genrsa 4096`; signs `.apk` files and the APKINDEX. Without it, `install.sh` installs verified release files on Alpine instead of using the repository |
+| `APK_RSA_PRIVATE_KEY` | `openssl genrsa 4096`; signs `.apk` files, the APKINDEX and `checksums.txt.rsa.sig`. Required with `GPG_PRIVATE_KEY`: `install.ps1` refuses a release without that signature |
 | `PACKAGES_TOKEN` or `PACKAGES_DEPLOY_KEY` | write access to `orion-belt-dev/packages` (`GITHUB_TOKEN` cannot push to another repository) |
 
 Without `GPG_PRIVATE_KEY` the release is unsigned; without a packages secret

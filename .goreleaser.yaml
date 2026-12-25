@@ -711,6 +711,19 @@ signs:
   - <<: *gpg
     id: archives
     artifacts: archive
+  # install.ps1 checks this one: Windows has no gpg.
+  - id: checksums-rsa
+    artifacts: checksum
+    signature: "${artifact}.rsa.sig"
+    cmd: openssl
+    args:
+      - dgst
+      - -sha256
+      - -sign
+      - '{{ envOrDefault "NFPM_APK_KEY_FILE" "" }}'
+      - -out
+      - "${signature}"
+      - "${artifact}"
 
 changelog:
   sort: asc
