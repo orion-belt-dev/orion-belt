@@ -264,7 +264,7 @@ func (p *MyPlugin) Shutdown(ctx context.Context) error {
 | `plugins/webhook-notifications` | `webhook-notifications` | Generic JSON webhooks |
 | `plugins/siem-forwarder` | `siem-forwarder` | Streams access, approval, login and session events to Splunk HEC or a JSON endpoint, batched and retried with backoff (see [SIEM forwarding](#siem-forwarding)) |
 | `plugins/jira-tickets` | `jira-tickets` | Opens a Jira issue per access request, or comments on the one the requester named, and records the key on the request (see [Change tickets and Jira](#change-tickets-and-jira)) |
-| `plugins/chatops-access-request` | `chatops-access-request` | Access-request approvals via Slack/Discord (native interactive buttons) and Teams/Rocket.Chat (signed magic links); implements `HTTPPlugin` for the inbound callbacks |
+| `plugins/chatops-access-request` | `chatops-access-request` | Access-request approvals via Slack/Discord (native interactive buttons) and Teams/Rocket.Chat (signed magic links that open a page to confirm the decision); implements `HTTPPlugin` for the inbound callbacks |
 
 ### SIEM forwarding
 

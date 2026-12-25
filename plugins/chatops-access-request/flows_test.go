@@ -446,8 +446,10 @@ func TestHandler_MethodAndConfigurationGuards(t *testing.T) {
 	}{
 		{http.MethodGet, "/slack/interactions", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/discord/interactions", http.StatusMethodNotAllowed},
-		{http.MethodPost, "/approve", http.StatusMethodNotAllowed},
-		{http.MethodPost, "/deny", http.StatusMethodNotAllowed},
+		{http.MethodPut, "/approve", http.StatusMethodNotAllowed},
+		{http.MethodDelete, "/deny", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/approve", http.StatusNotFound},
+		{http.MethodPost, "/deny", http.StatusNotFound},
 		{http.MethodPost, "/slack/interactions", http.StatusNotFound},
 		{http.MethodPost, "/discord/interactions", http.StatusNotFound},
 		{http.MethodGet, "/approve", http.StatusNotFound},
@@ -629,7 +631,16 @@ func TestMagicLinks(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := serve(t, h, http.MethodGet, tc.path, "", nil)
+			// Opening the link, as a preview bot does, decides nothing.
+			before := len(w.byPath("/api/v1/admin/access-requests/"))
+			page := serve(t, h, http.MethodGet, tc.path, "", nil)
+			if page.Code != tc.wantCode || (page.Code == http.StatusOK) != strings.Contains(page.Body.String(), `<form method="post">`) {
+				t.Errorf("GET = %d:\n%s", page.Code, page.Body.String())
+			}
+			if after := len(w.byPath("/api/v1/admin/access-requests/")); after != before {
+				t.Errorf("GET sent %d calls to the core API", after-before)
+			}
+			rec := serve(t, h, http.MethodPost, tc.path, "", nil)
 			if rec.Code != tc.wantCode || !strings.Contains(rec.Body.String(), tc.wantText) {
 				t.Errorf("= %d, body lacks %q:\n%s", rec.Code, tc.wantText, rec.Body.String())
 			}
@@ -640,9 +651,9 @@ func TestMagicLinks(t *testing.T) {
 	}
 
 	w.resolveStatus = http.StatusNotFound
-	w.resolveBody = `{"error":"request not found"}`
-	rec := serve(t, h, http.MethodGet, "/approve?token="+token("approve"), "", nil)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Failed to approve request: request not found") {
+	w.resolveBody = `{"error":"request not found <b>"}`
+	rec := serve(t, h, http.MethodPost, "/approve?token="+token("approve"), "", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Failed to approve request: request not found &lt;b&gt;") {
 		t.Errorf("failed resolve = %d %s", rec.Code, rec.Body.String())
 	}
 }
