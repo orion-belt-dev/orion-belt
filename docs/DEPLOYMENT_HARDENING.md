@@ -75,8 +75,9 @@ network. It complements
       acceptable. `compression: gzip` is fine either way.
 - [ ] Back up the recording volume separately from the database, and test
       playback after a restore.
-- [ ] Monitor free space on the recording volume. SSH sessions currently
-      continue if a recording cannot be started.
+- [ ] Monitor free space on the recording volume. The gateway refuses SSH and
+      web terminal sessions it cannot record. A recording that fails to save
+      when its session ends is audited as `session.recording.failed`.
 
 ## Runtime
 

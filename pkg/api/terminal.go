@@ -211,7 +211,11 @@ func (s *APIServer) terminalWS(c *gin.Context) {
 		endTime := time.Now()
 		bg := context.Background()
 		_ = s.store.EndSession(bg, session.ID, endTime)
-		_ = s.recorder.StopRecording(session.ID)
+		if err := s.recorder.StopRecording(session.ID); err != nil {
+			if err := s.store.CreateAuditLog(bg, common.NewRecordingFailedAudit(session, c.ClientIP(), err)); err != nil {
+				s.logger.Error("Failed to audit the lost recording of session %s: %v", session.ID, err)
+			}
+		}
 		metrics.Default.SessionEnded()
 		entry := common.NewAuditLog(uid, "session.web_terminal.end", "session:"+session.ID, c.ClientIP(), map[string]interface{}{
 			"machine_id": m.ID,

@@ -1063,16 +1063,19 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 	}
 	defer s.sessions.End(session.ID)
 
-	// TODO(security): fail closed when the session record or recording cannot
-	// be created. Today both errors are logged and the session still starts,
-	// so an SSH session can run with no audit trail (e.g. recording disk full
-	// or unwritable). The web terminal already refuses in this case
-	// (pkg/api/terminal.go); this path should match it: write an error to
-	// the client, send exit-status 1, and return before opening the agent
-	// channel.
+	// Without a session record and a recording there is no audit trail, so
+	// the session does not start. The web terminal does the same.
+	refuse := func(what string, err error) {
+		s.logger.Error("Refusing SSH session for %s on %s: %s: %v", username, machineName, what, err)
+		tracing.RecordError(span, err)
+		clientChannel.Write([]byte("Session refused: it could not be recorded. Contact your administrator\n"))
+		clientChannel.SendRequest("exit-status", false, []byte{0, 0, 0, 1})
+	}
 	if err := s.store.CreateSession(ctx, session); err != nil {
-		s.logger.Error("Failed to create session record: %v", err)
-	} else if flags, err := anomaly.Check(ctx, s.store, session, machine, ""); err != nil {
+		refuse("create session record", err)
+		return
+	}
+	if flags, err := anomaly.Check(ctx, s.store, session, machine, ""); err != nil {
 		// Flagging is advisory: a failure is logged, never fatal to the session.
 		s.logger.Warn("Anomaly check failed for session %s: %v", session.ID, err)
 	} else {
@@ -1084,7 +1087,11 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 	// Start recording
 	sessionRecorder, err := s.recorder.StartRecording(session.ID)
 	if err != nil {
-		s.logger.Error("Failed to start recording: %v", err)
+		refuse("start recording", err)
+		if err := s.store.EndSession(context.WithoutCancel(ctx), session.ID, time.Now()); err != nil {
+			s.logger.Error("Failed to close session record %s: %v", session.ID, err)
+		}
+		return
 	}
 	// Deferred so every way out, including a failed agent channel, closes
 	// the record and writes the recording (it was left in memory before).
@@ -1094,8 +1101,11 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 		if err := s.store.EndSession(endCtx, session.ID, time.Now()); err != nil {
 			s.logger.Error("Failed to close session record %s: %v", session.ID, err)
 		}
-		if sessionRecorder != nil {
-			_ = s.recorder.StopRecording(session.ID)
+		if err := s.recorder.StopRecording(session.ID); err != nil {
+			entry := common.NewRecordingFailedAudit(session, "", err)
+			if err := s.store.CreateAuditLog(endCtx, entry); err != nil {
+				s.logger.Error("Failed to audit the lost recording of session %s: %v", session.ID, err)
+			}
 		}
 	}()
 
