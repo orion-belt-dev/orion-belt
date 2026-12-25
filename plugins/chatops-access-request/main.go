@@ -285,7 +285,7 @@ func (p *ChatOpsPlugin) Handler() http.Handler {
 		p.handleDiscordInteraction(w, r)
 	})
 	mux.HandleFunc("/approve", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
+		if r.Method != http.MethodGet && r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -297,7 +297,7 @@ func (p *ChatOpsPlugin) Handler() http.Handler {
 		p.handleMagicLink("approve")(w, r)
 	})
 	mux.HandleFunc("/deny", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
+		if r.Method != http.MethodGet && r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}

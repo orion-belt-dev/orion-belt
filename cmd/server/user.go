@@ -8,6 +8,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
+	"github.com/orion-belt-dev/orion-belt/pkg/database"
 	"github.com/spf13/cobra"
 )
 
@@ -48,7 +49,66 @@ var userDeleteCmd = &cobra.Command{
 	Run:   runUserDelete,
 }
 
+var unlinkAll bool
+
+var userUnlinkSSOCmd = &cobra.Command{
+	Use:   "unlink-sso [USERNAME]",
+	Short: "Unlink a user from their identity provider account",
+	Long: `Unlink a user from the identity provider account they sign in with.
+
+A user's first single sign-on links them to that provider account, and no other
+one can sign in as them. Unlink a user whose provider account was replaced;
+their next sign-in links the new one. --all unlinks everyone, for a provider
+that issued every account a new subject.`,
+	Args: cobra.MaximumNArgs(1),
+	Run:  runUserUnlinkSSO,
+}
+
+func runUserUnlinkSSO(cmd *cobra.Command, args []string) {
+	logger := getLogger()
+	if unlinkAll == (len(args) == 1) {
+		logger.Fatal("give a username, or --all")
+	}
+	ctx := context.Background()
+	store, err := openStore(ctx)
+	if err != nil {
+		logger.Fatal("%v", err)
+	}
+	defer store.Close()
+
+	username := ""
+	if len(args) == 1 {
+		username = args[0]
+	}
+	n, err := unlinkSSO(ctx, store, username)
+	if err != nil {
+		logger.Fatal("Failed to unlink: %v", err)
+	}
+	fmt.Printf("Unlinked %d identity provider account(s).\n", n)
+}
+
+// unlinkSSO removes the provider links of one user, or of everyone when
+// username is empty, and audits it.
+func unlinkSSO(ctx context.Context, store database.Store, username string) (int64, error) {
+	userID, resource := "", "users"
+	if username != "" {
+		user, err := store.GetUserByUsername(ctx, username)
+		if err != nil {
+			return 0, fmt.Errorf("user %q: %w", username, err)
+		}
+		userID, resource = user.ID, "user:"+user.ID
+	}
+	n, err := store.UnbindIdPIdentities(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	auditLocal(ctx, store, "", "user.sso.unlink", resource, map[string]interface{}{"username": username, "count": n})
+	return n, nil
+}
+
 func init() {
+	userCmd.AddCommand(userUnlinkSSOCmd)
+	userUnlinkSSOCmd.Flags().BoolVar(&unlinkAll, "all", false, "unlink every user")
 	userCmd.AddCommand(userCreateCmd)
 	userCmd.AddCommand(userListCmd)
 	userCmd.AddCommand(userDeleteCmd)

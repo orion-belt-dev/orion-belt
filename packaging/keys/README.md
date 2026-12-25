@@ -29,3 +29,9 @@ gpg --import packaging/keys/orion-belt.asc
 gpg --verify dist/SHA256SUMS.asc dist/SHA256SUMS
 (cd dist && sha256sum -c SHA256SUMS)
 ```
+
+## Where the keys are pinned
+
+`scripts/install.sh` and `scripts/install-server.sh` carry copies of the
+public keys, and the agent has the GPG key built in. After replacing a key
+here, copy it into both scripts; the tests in `pkg/api` fail until they match.

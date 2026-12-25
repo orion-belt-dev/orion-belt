@@ -82,3 +82,23 @@ func TestCastRecordingOutputOnly(t *testing.T) {
 		t.Fatalf("expected CSI preserved in cast, got %q", raw2)
 	}
 }
+
+func TestStartRecordingNeedsWritableStorage(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "rec")
+	rec, err := NewRecorder(dir, common.NewLogger(common.ERROR))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rec.StartRecording("ok"); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Errorf("storage check left %v behind", left)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rec.StartRecording("lost"); err == nil {
+		t.Error("recording started without storage")
+	}
+}

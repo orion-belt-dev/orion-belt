@@ -91,10 +91,16 @@ func (s *Server) handleClientTunnel(newChannel ssh.NewChannel, cc *clientConn) {
 		cc.remember(grantKey)
 	}
 
+	if !machine.SessionsAllowed() {
+		audit("tunnel.denied", resource, map[string]interface{}{"reason": "machine " + machine.AdminState})
+		newChannel.Reject(ssh.Prohibited, fmt.Sprintf("%s is %s by an administrator", machine.Name, machine.AdminState))
+		return
+	}
+
 	s.agentsMu.RLock()
 	agentConn, connected := s.agents[machine.ID]
 	s.agentsMu.RUnlock()
-	if !connected || !machine.IsActive {
+	if !connected {
 		newChannel.Reject(ssh.ConnectionFailed, "machine is not available")
 		return
 	}

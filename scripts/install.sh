@@ -19,6 +19,8 @@
 #   --version vX.Y.Z   release to install (default: the latest)
 #   --method M         auto (default) | repo | package | binary
 #   --prefix DIR       binary installs (default /usr/local)
+#   --allow-unsigned   accept releases and repositories the Orion Belt key did
+#                      not sign, such as a mirror of your own builds
 #   --uninstall        remove the given components (configuration is kept)
 #   -y, --yes          do not announce sudo
 #
@@ -35,6 +37,7 @@ VERSION=""
 METHOD=auto
 PREFIX=""
 UNINSTALL=0
+ALLOW_UNSIGNED=0
 YES=0
 COMPONENTS=""
 
@@ -54,10 +57,11 @@ while [ $# -gt 0 ]; do
 	--method=*) METHOD=${1#*=} ;;
 	--prefix) PREFIX=${2:?--prefix needs a value}; shift ;;
 	--prefix=*) PREFIX=${1#*=} ;;
+	--allow-unsigned) ALLOW_UNSIGNED=1 ;;
 	--uninstall) UNINSTALL=1 ;;
 	-y | --yes) YES=1 ;;
 	-h | --help)
-		sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*) die "unknown argument $1 (see --help)" ;;
@@ -164,21 +168,106 @@ sha256() {
 	fi
 }
 
+# The keys that sign releases and the repository, pinned here so that the host
+# the files come from cannot supply its own. They must match packaging/keys/.
+# BEGIN release-keys
+RELEASE_FPR=F1E47F7B036D5202262E174F613B2217A8958DA9
+release_key() {
+	cat <<'RELEASE_KEY'
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mQINBGpUDv4BEAC18HGxhqHTKOjGRSPvULL4MCGOuEnqgSCrjDKIP7wk0ijT+LKF
++t95CmRMI7NNY73KdYsOwuUHhOhqGEASaDn7C97fGkEmdlc3VxSOEEfpYQZi5jKL
+5xNxG0NZseh3AMs8KHh+JE2Z8HyiDKoBzopm6IhCR8gwnP5Uq3vsGWCw6A41PuHI
+nOXG91ELrWaEywvTkijAtesW9iSUaIGK3gw9YxTxeC6XKQXI7C3wjhXNP88YZ3RF
+5vL4qmX3bUcLiHsYPkai1L09D3NMlztiZUrbaAZFTckMh2W8ovve8tiwCkc21CrR
+2HrfEn+wK+FlTGPQzxoERrblY3XUhwUzw4ycmaLbzC70Ag0ATcTzkREyIoU+pah7
+HaVb49skIcxrwfkB9tXLEuf/IRKIEe5v59A7xW9Lnxnq2C6l4UPbqEz9R5SopKkb
+b7xZr+UnhFsy/KF/gQvq0WhaJZAMVN5ZgdTCQrODR0E2Fg2RyANdSF6T1xNqzrTu
+NGFhZ8fAvJccGMZhcLLOxA70Sz3i5F5MTSZ/KbiFXPJy9HopmJJOf4kwl1qUBRsg
+NKPhHxvebrzRH1+Er4sDZZm3B4f8mppIrkZZCqQk7r6PzBuBTc+b7N8+V3rWNYtq
+LppIv4PVzZNHwD5LzBbXOX81XnYztZtwo+NL9CQ5mWd+jGZGg9nVuQ6TAwARAQAB
+tDFPcmlvbiBCZWx0IFBhY2thZ2luZyA8bWFpbnRhaW5lcnNAb3Jpb24tYmVsdC5k
+ZXY+iQJUBBMBCgA+FiEE8eR/ewNtUgImLhdPYTsiF6iVjakFAmpUDv4CGwMFCQWj
+moAFCwkIBwIGFQoJCAsCBBYCAwECHgECF4AACgkQYTsiF6iVjaktGQ//Z5VnJSSp
+kTpzFmN4oo9OT23z2SlUTf/X4ceKJHLsQi4jkISrqck1BY49+R/Nj/iamSoEkSA0
+fugfMXTHsMwHEnC5Ju9updANQNj0HenvwwUsN4hBujEy8hJuYw2JKtaWnZf8UBnn
+yiFbm8shCcF6/NhRLO6aKp2cGgqjMkKUQ/qK4iE+pRwRnWMejjom3nU3rrtt74eC
+h8iXRrKGKVWnDCA8QzZareSGERFfyBeNRFp+zJms9KtdZPLyJJb3FGesBWmTiKbJ
+dh2m/9+q4b4YUaSmDTAZq3+cIqUILyppLu/aXZbhZQX5v9CdZXfvN2/9BdwCHd+j
+N/vMysdSNZodbXAw1+OH5Q3furOMTvu5jUXbTx/grtErtcf3joTyaL9lSnRDaci7
+URqN+5rNERmOtJggFqzgRlpfF2Iu0IUpAHsx7xskVuHjytJFYRRx18XhH0DtMHdX
+ZS3bGchKk/UwfDde0FeUjGONNAbUXn6/OwQ/LgDexQhzfYyRC3N5w6lvjHk0iuCi
+6peyeNaywsPKSwrHq2zauecGG0+zXk41pEeIi7Ni1CkwA/M6lOagHIRi7DtqFRiO
+MAzSTgPxnl34/xQk29rKxnvZlfuYxvnAAXdrCCu51XjCCLrVAsX3nPYauq5nAi+F
+7QzyM+iLRQb4f5/6LrwzjvL0Kc8YlYIXrJQ=
+=2EH+
+-----END PGP PUBLIC KEY BLOCK-----
+RELEASE_KEY
+}
+apk_key() {
+	cat <<'APK_KEY'
+-----BEGIN PUBLIC KEY-----
+MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEArow3aPjFtwygOVc0dtwg
+E6phH0pQHqvMtuxLzueVXTNPV63eXWLn2tsCPq4Wbdev16WjdxnYK76O3XDq9AcX
+py2wjw+nIlC3ndGIKNyzJv1/4Bqnzu/sI1v66H9C9+HxWUr+dgKBYxByLRinIeYH
+IZ3+h7mN+S6Mx3S4YfeSYePCrW24wgYSgyZHdoNy391P6kIHEGC2gFDFnkZAfKOp
+CFQTWImaYCW6p1aEfEfdJPB/RK5aEibeaHq0eITCy/e40AxtoiHepqVGM3LHBzP6
+EQ/n4mQVVIVrVAdL+0rVamRHj9EAccrXaNnre+FZKCQbiOlfihraUT/eekBPEvXJ
+62rUVsO4VtGT7XX+lszKjPsDKi0N3M3hsHHebdD/bWczHS1m4EkEe9Pd6S3yhdyL
+oNpCmtTZjAAcNeavpz92ybY/JxrEUOZzYLYqmlKFMoxYA/JAyWFEKBuQiN357/Jg
+1CGQGm77zAfxYKqAmRZ8wFmpEuGrF/CJKpKoLoARuuUN/1Ootfmx4148zYZNXhhw
+6n/0PGif7stvAjxPAIzB+POqfw97XHSIrLzldhzt6ge2Q+WTHQGpvk2GG/J5RAcM
+On/FqUwFJlnTyV533a2SkK9uvl5IKvXHgJ7BuU2CIeD6QF8FQNdYxm7RcioIJWVb
+PEIdvePt5KgZi2iZ2r7iV0cCAwEAAQ==
+-----END PUBLIC KEY-----
+APK_KEY
+}
+# END release-keys
+
+ensure_gpg() {
+	have gpg && return
+	say "installing gpg to verify the release signature"
+	case $(pkg_manager) in
+	apt) as_root apt-get update && as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y gnupg ;;
+	dnf) as_root dnf install -y gnupg2 ;;
+	yum) as_root yum install -y gnupg2 ;;
+	zypper) as_root zypper --non-interactive install gpg2 ;;
+	apk) as_root apk add gnupg ;;
+	pacman) as_root pacman -S --noconfirm gnupg ;;
+	*) if have brew; then brew install gnupg; fi ;;
+	esac >&2 || true
+	have gpg || die "gpg is needed to verify the release: install gnupg and run this again (--allow-unsigned skips the check)"
+}
+
+# verify_checksums: checksums.txt must carry a good signature by the pinned
+# key (gpg's VALIDSIG names the primary key's fingerprint last).
+verify_checksums() {
+	ensure_gpg
+	fetch "$(base_url)/checksums.txt.sig" "$TMP/checksums.txt.sig" ||
+		die "no signature for checksums.txt at $(base_url) (--allow-unsigned skips the check)"
+	GNUPGHOME="$TMP/gnupg"
+	export GNUPGHOME
+	mkdir -m 700 "$GNUPGHOME"
+	release_key >"$TMP/key.asc"
+	gpg --batch --quiet --import "$TMP/key.asc" 2>/dev/null || die "cannot import the release key"
+	gpg --batch --status-fd 1 --verify "$TMP/checksums.txt.sig" "$TMP/checksums.txt" 2>/dev/null |
+		awk -v fpr="$RELEASE_FPR" '$1 == "[GNUPG:]" && $2 == "VALIDSIG" && $NF == fpr { ok = 1 } END { exit !ok }' ||
+		die "checksums.txt is not signed by the Orion Belt release key"
+	say "release signature ok"
+}
+
 # download NAME: fetch a release file into $TMP and check it against the
-# release's checksums.txt, whose GPG signature is checked when gpg is here.
+# release's signed checksums.txt.
 download() {
-	if [ ! -f "$TMP/checksums.txt" ]; then
-		fetch "$(base_url)/checksums.txt" "$TMP/checksums.txt"
-		if have gpg && fetch "$(base_url)/checksums.txt.sig" "$TMP/checksums.txt.sig" 2>/dev/null &&
-			fetch "$PKGS/orion-belt.asc" "$TMP/key.asc" 2>/dev/null; then
-			GNUPGHOME="$TMP/gnupg"
-			export GNUPGHOME
-			mkdir -m 700 "$GNUPGHOME"
-			gpg --batch --quiet --import "$TMP/key.asc" 2>/dev/null || die "cannot import the release key"
-			gpg --batch --quiet --verify "$TMP/checksums.txt.sig" "$TMP/checksums.txt" 2>/dev/null ||
-				die "checksums.txt signature does not verify"
-			say "release signature ok"
+	if [ ! -f "$TMP/checksums.ok" ]; then
+		fetch "$(base_url)/checksums.txt" "$TMP/checksums.txt" || die "download failed: $(base_url)/checksums.txt"
+		if [ "$ALLOW_UNSIGNED" = 1 ]; then
+			say "WARNING: --allow-unsigned: the release signature is not checked"
+		else
+			verify_checksums
 		fi
+		touch "$TMP/checksums.ok"
 	fi
 	say "downloading $1 ($VERSION)"
 	fetch "$(base_url)/$1" "$TMP/$1" || die "download failed: $(base_url)/$1"
@@ -213,13 +302,28 @@ rpm_arch() { case $ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; armv7) e
 apk_arch() { case $ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; armv7) echo armv7 ;; armv6) echo armhf ;; 386) echo x86 ;; loong64) echo loongarch64 ;; *) echo "$ARCH" ;; esac; }
 pacman_arch() { case $ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; armv7) echo armv7h ;; armv6) echo armv6h ;; 386) echo i686 ;; *) echo "$ARCH" ;; esac; }
 
+# repo_key NAME DEST: a key that signs the repository. It is the pinned one;
+# --allow-unsigned takes the repository's own.
+repo_key() {
+	if [ "$ALLOW_UNSIGNED" = 1 ]; then
+		fetch "$PKGS/$1" "$2" 2>/dev/null
+		return
+	fi
+	case $1 in
+	orion-belt.asc) release_key >"$2" ;;
+	apk/orion-belt.rsa.pub) apk_key >"$2" ;;
+	# apt's keyring is the same key without the ASCII armour.
+	orion-belt.gpg) release_key | sed '/^-/d; /^=/d; /^$/d; /^[A-Za-z]*:/d' | base64 -d >"$2" ;;
+	esac
+}
+
 # add_repo PM: configure the signed Orion Belt repository; fails when the
 # repository has nothing for this system, so the caller falls back.
 add_repo() {
 	case $1 in
 	apt)
 		fetch "$PKGS/dists/stable/main/binary-$(deb_arch)/Packages" "$TMP/Packages" 2>/dev/null || return 1
-		fetch "$PKGS/orion-belt.gpg" "$TMP/orion-belt.gpg" || return 1
+		repo_key orion-belt.gpg "$TMP/orion-belt.gpg" || return 1
 		as_root install -d -m 0755 /usr/share/keyrings
 		as_root install -m 0644 "$TMP/orion-belt.gpg" /usr/share/keyrings/orion-belt.gpg
 		echo "deb [signed-by=/usr/share/keyrings/orion-belt.gpg] $PKGS stable main" >"$TMP/orion-belt.list"
@@ -230,10 +334,18 @@ add_repo() {
 		# The repository holds the common RPM architectures only.
 		fetch "$PKGS/rpm-archs" "$TMP/rpm-archs" 2>/dev/null || return 1
 		grep -qx "$(rpm_arch)" "$TMP/rpm-archs" || return 1
-		fetch "$PKGS/orion-belt.repo" "$TMP/orion-belt.repo" || return 1
+		if [ "$ALLOW_UNSIGNED" = 1 ]; then
+			fetch "$PKGS/orion-belt.repo" "$TMP/orion-belt.repo" || return 1
+		else
+			as_root install -d -m 0755 /etc/pki/rpm-gpg
+			release_key >"$TMP/key.asc"
+			as_root install -m 0644 "$TMP/key.asc" /etc/pki/rpm-gpg/RPM-GPG-KEY-orion-belt
+			printf '%s\n' "[orion-belt]" "name=Orion Belt" "baseurl=$PKGS" "enabled=1" "gpgcheck=1" \
+				"repo_gpgcheck=1" "gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-orion-belt" >"$TMP/orion-belt.repo"
+		fi
 		if [ "$1" = zypper ]; then
 			as_root install -m 0644 "$TMP/orion-belt.repo" /etc/zypp/repos.d/orion-belt.repo
-			as_root rpm --import "$PKGS/orion-belt.asc"
+			repo_key orion-belt.asc "$TMP/key.asc" && as_root rpm --import "$TMP/key.asc"
 			as_root zypper --non-interactive --gpg-auto-import-keys refresh orion-belt
 		else
 			as_root install -m 0644 "$TMP/orion-belt.repo" /etc/yum.repos.d/orion-belt.repo
@@ -243,7 +355,8 @@ add_repo() {
 		a=$(apk_arch)
 		fetch "$PKGS/apk/$a/APKINDEX.tar.gz" "$TMP/APKINDEX.tar.gz" 2>/dev/null || return 1
 		# The index is trusted only when the repository publishes its RSA key.
-		fetch "$PKGS/apk/orion-belt.rsa.pub" "$TMP/orion-belt.rsa.pub" 2>/dev/null || return 1
+		fetch "$PKGS/apk/orion-belt.rsa.pub" "$TMP/published.rsa.pub" 2>/dev/null || return 1
+		repo_key apk/orion-belt.rsa.pub "$TMP/orion-belt.rsa.pub" || return 1
 		as_root install -m 0644 "$TMP/orion-belt.rsa.pub" /etc/apk/keys/orion-belt.rsa.pub
 		grep -qx "$PKGS/apk" /etc/apk/repositories 2>/dev/null ||
 			echo "$PKGS/apk" | as_root tee -a /etc/apk/repositories >/dev/null
@@ -251,8 +364,12 @@ add_repo() {
 		;;
 	pacman)
 		fetch "$PKGS/archlinux/$(pacman_arch)/orion-belt.db" "$TMP/orion-belt.db" 2>/dev/null || return 1
-		fetch "$PKGS/orion-belt.asc" "$TMP/key.asc" || return 1
-		fpr=$(fetch "$PKGS/orion-belt.fingerprint" /dev/stdout | tr -d '[:space:]')
+		repo_key orion-belt.asc "$TMP/key.asc" || return 1
+		fpr=$RELEASE_FPR
+		if [ "$ALLOW_UNSIGNED" = 1 ]; then
+			fetch "$PKGS/orion-belt.fingerprint" "$TMP/fingerprint" || return 1
+			fpr=$(tr -d '[:space:]' <"$TMP/fingerprint")
+		fi
 		as_root pacman-key --add "$TMP/key.asc" >/dev/null
 		as_root pacman-key --lsign-key "$fpr" >/dev/null
 		if ! grep -q '^\[orion-belt\]' /etc/pacman.conf; then

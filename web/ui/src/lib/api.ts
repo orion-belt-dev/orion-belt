@@ -27,11 +27,28 @@ export function persistAuth(session: string, jwt: string, user: unknown) {
   else localStorage.removeItem(JWT_KEY);
   if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
   else localStorage.removeItem(USER_KEY);
-  if (session) {
-    document.cookie = `session_token=${encodeURIComponent(session)}; path=/; SameSite=Lax`;
-  } else {
-    document.cookie = "session_token=; path=/; Max-Age=0; SameSite=Lax";
-  }
+  setSessionCookie(session);
+}
+
+function setSessionCookie(session: string) {
+  const attrs = `path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+  document.cookie = session
+    ? `session_token=${encodeURIComponent(session)}; ${attrs}`
+    : `session_token=; Max-Age=0; ${attrs}`;
+}
+
+/**
+ * Open a WebSocket to the API. Browsers cannot set headers on one, so the
+ * session cookie authenticates it: a token in the URL would end up in proxy
+ * logs. The cookie goes when the browser closes and localStorage does not,
+ * so it is set again here.
+ */
+export function openSocket(path: string): WebSocket {
+  setSessionCookie(getSessionToken());
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/api/v1${path}`);
+  ws.binaryType = "arraybuffer";
+  return ws;
 }
 
 export function clearAuth() {

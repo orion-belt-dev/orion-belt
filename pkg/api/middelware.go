@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
 	"github.com/orion-belt-dev/orion-belt/pkg/metrics"
 )
@@ -43,8 +44,9 @@ func (s *APIServer) loggingMiddleware() gin.HandlerFunc {
 }
 
 // authenticate resolves the caller from an API key, session token (header,
-// cookie, or ?token= for WebSocket), or JWT bearer token (header or
-// ?access_token= for WebSocket/SSE). ok is false when none validates.
+// cookie), or JWT bearer token (header). A WebSocket client that can set
+// neither may pass ?token= or ?access_token=; other requests may not, since
+// URLs end up in logs. ok is false when none validates.
 func (s *APIServer) authenticate(c *gin.Context) (user *common.User, method string, ok bool) {
 	ctx := c.Request.Context()
 
@@ -60,7 +62,8 @@ func (s *APIServer) authenticate(c *gin.Context) (user *common.User, method stri
 			sessionToken = cookie
 		}
 	}
-	if sessionToken == "" {
+	inURL := websocket.IsWebSocketUpgrade(c.Request)
+	if sessionToken == "" && inURL {
 		sessionToken = c.Query("token")
 	}
 	if sessionToken != "" {
@@ -73,7 +76,7 @@ func (s *APIServer) authenticate(c *gin.Context) (user *common.User, method stri
 	if authHeader := c.GetHeader("Authorization"); strings.HasPrefix(authHeader, "Bearer ") {
 		bearerToken = strings.TrimPrefix(authHeader, "Bearer ")
 	}
-	if bearerToken == "" {
+	if bearerToken == "" && inURL {
 		bearerToken = c.Query("access_token")
 	}
 	if bearerToken != "" {

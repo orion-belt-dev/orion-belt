@@ -314,6 +314,9 @@ type AgentConfig struct {
 	// RemoteUpdate lets the gateway replace this agent's binary
 	// (orion:update). On unless set to false.
 	RemoteUpdate *bool `yaml:"remote_update,omitempty"`
+	// AllowUnsignedUpdate accepts remote updates without a signature by the
+	// Orion Belt release key, for hosts that run their own builds.
+	AllowUnsignedUpdate bool `yaml:"allow_unsigned_update,omitempty"`
 }
 
 // KubernetesAgentConfig configures an agent running inside a cluster. Empty

@@ -1763,8 +1763,10 @@ paths:
       summary: Live watch an active session (WebSocket)
       description: |
         Upgrades to a WebSocket that streams raw PTY output for an **active**
-        session recorded on this gateway node. Auth via `?token=` session or
-        `?access_token=` JWT (same as terminal WS). Privileged roles or the
+        session recorded on this gateway node. Browsers authenticate with the
+        `session_token` cookie. Clients that can send neither it nor a header
+        may use `?token=` (session) or `?access_token=` (JWT) on the upgrade
+        request, which proxies may log (same as terminal WS). Privileged roles or the
         session owner may watch; connection is read-only.
       parameters:
         - $ref: "#/components/parameters/ID"
@@ -2019,6 +2021,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SetupStatus"
+        "403":
+          description: Requires the admin or operator role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/admin/agents/connected:
     get:
@@ -3865,7 +3873,13 @@ components:
           type: object
           additionalProperties: { type: string }
         agent_id: { type: string }
-        is_active: { type: boolean }
+        is_active:
+          type: boolean
+          description: The machine takes sessions; its agent is connected and admin_state is active.
+        admin_state:
+          type: string
+          enum: [active, paused, revoked, archived]
+          description: Set by admins only. paused blocks new sessions; revoked and archived also refuse the agent.
         last_seen_at:
           type: string
           format: date-time
@@ -3894,7 +3908,13 @@ components:
           type: object
           additionalProperties: { type: string }
         agent_id: { type: string }
-        is_active: { type: boolean }
+        is_active:
+          type: boolean
+          description: Older form of admin_state; false pauses, true resumes. 409 on a revoked or archived machine.
+        admin_state:
+          type: string
+          enum: [active, paused, revoked, archived]
+          description: revoked and archived disconnect the agent.
     KubeBinding:
       type: object
       properties:

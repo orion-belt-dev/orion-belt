@@ -10,16 +10,10 @@
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <script>
-      // Applied synchronously, before first paint, so there's no flash of
-      // the wrong theme on load — same storage key and default (light) as
-      // ThemeToggle.tsx.
-      (function () {
-        var stored = localStorage.getItem("ob_theme");
-        document.documentElement.dataset.theme = stored === "dark" ? "dark" : "light";
-      })();
-    </script>
-    <script type="module" crossorigin src="/ui/assets/index-CwcKXmQO.js"></script>
+    <!-- Blocking, so the theme is set before first paint. A file and not
+         inline: the Content-Security-Policy refuses inline scripts. -->
+    <script src="/ui/theme.js"></script>
+    <script type="module" crossorigin src="/ui/assets/index-DSa-HmTA.js"></script>
     <link rel="stylesheet" crossorigin href="/ui/assets/index-CWuoQeHd.css">
   </head>
   <body>

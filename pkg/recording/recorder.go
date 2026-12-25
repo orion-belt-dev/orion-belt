@@ -3,6 +3,7 @@ package recording
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -103,6 +104,12 @@ func (r *Recorder) StartRecordingSized(sessionID string, width, height int, titl
 		height = 40
 	}
 
+	// The cast is written when the session ends. Find out now, while the
+	// session can still be refused, if the storage takes no writes.
+	if err := r.checkWritable(); err != nil {
+		return nil, fmt.Errorf("recording storage: %w", err)
+	}
+
 	filename := r.GetRecordingPath(sessionID)
 	start := time.Now()
 	recorder := &SessionRecorder{
@@ -135,6 +142,18 @@ func (r *Recorder) StartRecordingSized(sessionID string, width, height int, titl
 	r.logger.Info("Started recording session: %s", sessionID)
 
 	return recorder, nil
+}
+
+// checkWritable writes and removes a small file in the storage directory, which
+// fails when it is missing, read-only or full.
+func (r *Recorder) checkWritable() (err error) {
+	f, err := os.CreateTemp(r.storagePath, ".write-check-*")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, os.Remove(f.Name())) }()
+	_, err = f.Write(make([]byte, 4096))
+	return errors.Join(err, f.Close())
 }
 
 // StopRecording stops recording a session and flushes (optionally compressed/encrypted) to disk.

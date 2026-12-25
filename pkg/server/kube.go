@@ -309,6 +309,12 @@ func (s *Server) handleClientKube(newChannel ssh.NewChannel, cc *clientConn) {
 		}
 		cc.remember(grantKey)
 	}
+	if !machine.SessionsAllowed() {
+		audit("k8s.access.denied", map[string]interface{}{"reason": "machine " + machine.AdminState})
+		newChannel.Reject(ssh.Prohibited, fmt.Sprintf("%s is %s by an administrator", machine.Name, machine.AdminState))
+		return
+	}
+
 	conn, err := s.kubeAgent(machine.ID)
 	if err != nil {
 		newChannel.Reject(ssh.ConnectionFailed, fmt.Sprintf("%s is not available: %v", machine.Name, err))

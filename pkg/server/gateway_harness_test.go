@@ -438,7 +438,8 @@ func (a *stubAgent) session(ch ssh.Channel, reqs <-chan *ssh.Request) {
 
 // runExec answers by command: "no-status" never reports an exit status,
 // "hang" produces nothing until the gateway closes the channel, "cat" echoes
-// stdin, "chatty" sends an extra request first; anything else reports itself.
+// stdin, "chatty" sends an extra request first, "flood" sends more than the
+// gateway keeps; anything else reports itself.
 func (a *stubAgent) runExec(ch ssh.Channel, command, user string) {
 	switch command {
 	case "no-status":
@@ -450,6 +451,8 @@ func (a *stubAgent) runExec(ch ssh.Channel, command, user string) {
 		return
 	case "cat":
 		_, _ = io.Copy(ch, ch)
+	case "flood":
+		_, _ = ch.Write(make([]byte, maxAgentOutput+1))
 	case "chatty":
 		_, _ = ch.SendRequest("progress@test", true, nil)
 		fmt.Fprintf(ch, "chatty\n")

@@ -11,6 +11,9 @@ agent:
   # Let the gateway replace this agent's binary (oadmin agents update). On
   # unless set to false. See docs/AGENT_MANAGEMENT.md.
   # remote_update: false
+  # Accept remote updates the Orion Belt release key did not sign, for hosts
+  # that run your own builds.
+  # allow_unsigned_update: true
 
 auth:
   key_file: "/etc/orion-belt/agent_key"

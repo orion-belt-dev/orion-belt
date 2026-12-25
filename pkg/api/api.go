@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +17,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/orion-belt-dev/orion-belt/docs/openapi"
 	"github.com/orion-belt-dev/orion-belt/internal/livesessions"
+	"github.com/orion-belt-dev/orion-belt/pkg/apperr"
 	"github.com/orion-belt-dev/orion-belt/pkg/auth"
 	"github.com/orion-belt-dev/orion-belt/pkg/ca"
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
@@ -302,7 +305,7 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		protected.PUT("/notifications/prefs", s.putNotificationPrefs)
 
 		// First-run / operator setup checklist
-		protected.GET("/setup/status", s.setupStatus)
+		protected.GET("/setup/status", s.adminMiddleware(), s.setupStatus)
 
 		// Browser session bootstrap (see `osh login`)
 		protected.POST("/auth/browser-bootstrap", s.issueBrowserBootstrap)
@@ -570,7 +573,7 @@ func (s *APIServer) registerAgent(c *gin.Context) {
 	}
 
 	// Legacy: synthetic agent user + machine
-	agentUser := common.NewUser(req.Name, fmt.Sprintf("%s@agent.orion-belt", req.Name), req.PublicKey, false)
+	agentUser := common.NewUser(req.Name, common.AgentUserEmail(req.Name), req.PublicKey, false)
 	if err := s.store.CreateUser(ctx, agentUser); err != nil {
 		s.logger.Error("Failed to create agent user: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to register agent"})
@@ -1273,10 +1276,19 @@ func (s *APIServer) updateMachine(c *gin.Context) {
 		Port     *int               `json:"port"`
 		Tags     *map[string]string `json:"tags"`
 		AgentID  *string            `json:"agent_id"`
-		IsActive *bool              `json:"is_active"`
+		// IsActive is the older way to pause (false) and resume (true).
+		IsActive   *bool   `json:"is_active"`
+		AdminState *string `json:"admin_state"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	previous := machine.AdminState
+	state, err := requestedMachineState(previous, req.AdminState, req.IsActive)
+	if err != nil {
+		s.fail(c, err)
 		return
 	}
 
@@ -1299,20 +1311,71 @@ func (s *APIServer) updateMachine(c *gin.Context) {
 	if req.AgentID != nil {
 		machine.AgentID = *req.AgentID
 	}
-	if req.IsActive != nil {
-		machine.IsActive = *req.IsActive
-	}
-
-	if err := s.store.UpdateMachine(ctx, machine); err != nil {
+	if machine, err = s.applyMachineUpdate(ctx, machine, state); err != nil {
 		s.fail(c, err)
 		return
 	}
 
-	s.recordAudit(c, "machine.update", "machine:"+machine.ID, map[string]interface{}{
-		"name": machine.Name,
-	})
+	meta := map[string]interface{}{"name": machine.Name}
+	if state != "" && state != previous {
+		meta["admin_state"], meta["previous_admin_state"] = state, previous
+	}
+	s.recordAudit(c, "machine.update", "machine:"+machine.ID, meta)
 	s.syncAccessRoleHolders(c, map[string]interface{}{"trigger": "machine.update", "machine_id": machine.ID})
 	c.JSON(http.StatusOK, machine)
+}
+
+// requestedMachineState returns the admin state an update asks for, or "" when
+// it leaves the state alone. isActive is the older form: false pauses, true
+// resumes. It does not reach revoked or archived, which a client that only
+// knows is_active cannot see and must not undo.
+func requestedMachineState(current string, adminState *string, isActive *bool) (string, error) {
+	if adminState != nil {
+		if !common.ValidMachineState(*adminState) {
+			return "", apperr.Invalidf("admin_state must be active, paused, revoked or archived")
+		}
+		return *adminState, nil
+	}
+	if isActive == nil {
+		return "", nil
+	}
+	if !common.MachineStateAllowsAgent(current) {
+		if *isActive {
+			return "", apperr.Conflictf("machine is " + current + "; set admin_state to active to restore it")
+		}
+		return "", nil
+	}
+	if *isActive {
+		return common.MachineStateActive, nil
+	}
+	return common.MachineStatePaused, nil
+}
+
+// applyMachineUpdate stores machine with a new admin state ("" keeps the
+// stored one), disconnects an agent that may not stay, and returns the
+// machine as stored.
+func (s *APIServer) applyMachineUpdate(ctx context.Context, machine *common.Machine, state string) (*common.Machine, error) {
+	if state != "" && common.ValidMachineState(machine.Tags["status"]) {
+		// The console once kept the state in this tag; do not leave it to
+		// contradict the new one.
+		machine.Tags = maps.Clone(machine.Tags)
+		delete(machine.Tags, "status")
+	}
+	machine.AdminState = state
+	if err := s.store.UpdateMachine(ctx, machine); err != nil {
+		return nil, err
+	}
+	switch {
+	case state == common.MachineStateActive:
+		connected := s.agentCommander != nil && slices.Contains(s.agentCommander.ListConnectedAgents(), machine.ID)
+		if _, err := s.store.SetMachineConnection(ctx, machine.ID, connected, nil); err != nil {
+			return nil, err
+		}
+	case state != "" && !common.MachineStateAllowsAgent(state) && s.agentCommander != nil:
+		// The error says the agent was not connected.
+		_ = s.agentCommander.DisconnectAgent(machine.ID)
+	}
+	return s.store.GetMachine(ctx, machine.ID)
 }
 
 func (s *APIServer) deleteMachine(c *gin.Context) {
@@ -1326,8 +1389,7 @@ func (s *APIServer) deleteMachine(c *gin.Context) {
 
 	archive := c.Query("archive") == "true" || c.Query("soft") == "true"
 	if archive {
-		machine.IsActive = false
-		if err := s.store.UpdateMachine(ctx, machine); err != nil {
+		if machine, err = s.applyMachineUpdate(ctx, machine, common.MachineStateArchived); err != nil {
 			s.fail(c, err)
 			return
 		}
@@ -1363,7 +1425,16 @@ func (s *APIServer) deleteMachine(c *gin.Context) {
 		_ = s.agentCommander.DisconnectAgent(id)
 	}
 
-	agentUserID := machine.AgentID
+	// Remove the machine's own synthetic agent account along with it, but
+	// never a human account: agent_id is a settable field, so deleting
+	// whatever it names would let one machine delete turn into the deletion
+	// of any user, including an admin that deleteUser itself would refuse.
+	var agentUserID string
+	if machine.AgentID != "" {
+		if u, err := s.store.GetUser(ctx, machine.AgentID); err == nil && common.IsSyntheticAgentUser(u) {
+			agentUserID = u.ID
+		}
+	}
 
 	if err := s.store.DeleteMachine(ctx, id); err != nil {
 		s.fail(c, err)

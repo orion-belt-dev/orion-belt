@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -128,6 +129,11 @@ func (s *APIServer) terminalWS(c *gin.Context) {
 		return
 	}
 
+	if !m.SessionsAllowed() {
+		c.JSON(http.StatusForbidden, gin.H{"error": "machine unavailable", "reason": "the machine is " + m.AdminState + " by an administrator"})
+		return
+	}
+
 	if s.recorder == nil {
 		s.logger.Error("web terminal: recorder not configured; refusing session without audit trail")
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "session recording unavailable"})
@@ -206,7 +212,11 @@ func (s *APIServer) terminalWS(c *gin.Context) {
 		endTime := time.Now()
 		bg := context.Background()
 		_ = s.store.EndSession(bg, session.ID, endTime)
-		_ = s.recorder.StopRecording(session.ID)
+		if err := s.recorder.StopRecording(session.ID); err != nil {
+			if err := s.store.CreateAuditLog(bg, common.NewRecordingFailedAudit(session, c.ClientIP(), err)); err != nil {
+				s.logger.Error("Failed to audit the lost recording of session %s: %v", session.ID, err)
+			}
+		}
 		metrics.Default.SessionEnded()
 		entry := common.NewAuditLog(uid, "session.web_terminal.end", "session:"+session.ID, c.ClientIP(), map[string]interface{}{
 			"machine_id": m.ID,
@@ -333,24 +343,46 @@ func (s *APIServer) filesDownload(c *gin.Context) {
 	path := c.Query("path")
 	remoteUser := c.DefaultQuery("user", "root")
 	q := shellQuote(path)
-	res, err := s.execOnMachine(c, machine, remoteUser, nil, fmt.Sprintf("base64 -w0 %s 2>/dev/null || base64 %s", q, q))
+	// The file is passed on as it arrives, so its size does not matter to the
+	// gateway's memory.
+	sum := sha256.New()
+	sent := &countingReader{}
+	start := func() {
+		c.Header("Content-Disposition", "attachment; filename="+baseName(path))
+		c.Header("Content-Type", "application/octet-stream")
+		c.Status(http.StatusOK)
+	}
+	res, err := s.execStream(c, machine, remoteUser, nil, fmt.Sprintf("base64 -w0 %s 2>/dev/null || base64 %s", q, q), func(out io.Reader) error {
+		decoded := bufio.NewReader(base64.NewDecoder(base64.StdEncoding, out))
+		if _, err := decoded.Peek(1); err == io.EOF {
+			return nil // an empty file, or a failure the exit status tells
+		} else if err != nil {
+			return errDecode
+		}
+		start()
+		sent.r = decoded
+		_, err := io.Copy(c.Writer, io.TeeReader(sent, sum))
+		return err
+	})
 	if err == nil && res.status != 0 {
 		err = res.failure()
 	}
-	if err != nil {
-		s.auditFileOp(c, "files.download", machine, remoteUser, path, res, err, nil)
+	s.auditFileOp(c, "files.download", machine, remoteUser, path, res, err, map[string]interface{}{
+		"size": sent.n, "sha256": hex.EncodeToString(sum.Sum(nil)),
+	})
+	switch {
+	case err != nil && sent.n > 0:
+		// The 200 is out already: cut the connection, so the client sees a
+		// failed download and not a short file. (gin's recovery would turn
+		// http.ErrAbortHandler into a normal end.)
+		_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(-time.Second))
+	case errors.Is(err, errDecode):
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	case err != nil:
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
-		return
+	case sent.n == 0:
+		start()
 	}
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(res.out)))
-	if err != nil {
-		s.auditFileOp(c, "files.download", machine, remoteUser, path, res, errors.New("decode failed"), nil)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "decode failed"})
-		return
-	}
-	s.auditFileOp(c, "files.download", machine, remoteUser, path, res, nil, contentMeta(raw))
-	c.Header("Content-Disposition", "attachment; filename="+baseName(path))
-	c.Data(http.StatusOK, "application/octet-stream", raw)
 }
 
 func (s *APIServer) filesUpload(c *gin.Context) {
@@ -443,6 +475,10 @@ func (r execResult) failure() error {
 // machine and remote user; the audit entry records it as denied.
 var errExecDenied = errors.New("permission denied")
 
+// errDecode is returned when a download is not the base64 the host was asked
+// for.
+var errDecode = errors.New("decode failed")
+
 // countingReader counts the bytes read through it.
 type countingReader struct {
 	r io.Reader
@@ -455,9 +491,28 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// execOnMachine runs command on the machine as remoteUser, feeding it stdin
-// (nil for none; EOF is sent either way) and collecting its output.
+// maxExecOutput caps the output execOnMachine keeps in memory; a directory
+// listing is the largest thing it returns.
+var maxExecOutput int64 = 32 << 20
+
+// execOnMachine runs command like execStream and collects its output.
 func (s *APIServer) execOnMachine(c *gin.Context, machineName, remoteUser string, stdin io.Reader, command string) (execResult, error) {
+	var out []byte
+	res, err := s.execStream(c, machineName, remoteUser, stdin, command, func(r io.Reader) (err error) {
+		out, err = io.ReadAll(io.LimitReader(r, maxExecOutput+1))
+		if err == nil && int64(len(out)) > maxExecOutput {
+			out, err = nil, errors.New("the command's output is too large")
+		}
+		return err
+	})
+	res.out = out
+	return res, err
+}
+
+// execStream runs command on the machine as remoteUser, feeding it stdin (nil
+// for none; EOF is sent either way) and handing its output to sink. The
+// command is cut off when sink returns an error.
+func (s *APIServer) execStream(c *gin.Context, machineName, remoteUser string, stdin io.Reader, command string, sink func(io.Reader) error) (execResult, error) {
 	res := execResult{status: -1}
 	if s.terminalBridge == nil {
 		return res, fmt.Errorf("bridge unavailable")
@@ -474,6 +529,9 @@ func (s *APIServer) execOnMachine(c *gin.Context, machineName, remoteUser string
 	if d := common.CheckCommandRules(c.Request.Context(), s.store, m, command, false); !d.Allowed {
 		s.auditCommandDenied(c, userID.(string), m, remoteUser, command, d)
 		return res, fmt.Errorf("%w: %s", errExecDenied, d.Reason)
+	}
+	if !m.SessionsAllowed() {
+		return res, fmt.Errorf("%w: the machine is %s by an administrator", errExecDenied, m.AdminState)
 	}
 	channel, reqs, err := s.terminalBridge.OpenAgentSession(m.ID, remoteUser)
 	if err != nil {
@@ -503,21 +561,25 @@ func (s *APIServer) execOnMachine(c *gin.Context, machineName, remoteUser string
 	}
 	// Output is read while stdin is written, so a chatty command cannot
 	// stall a large upload.
-	var buf strings.Builder
-	outDone := make(chan struct{})
+	outDone := make(chan error, 1)
 	go func() {
-		_, _ = io.Copy(&buf, channel)
-		close(outDone)
+		err := sink(channel)
+		if err != nil {
+			_ = channel.Close()
+		}
+		outDone <- err
 	}()
 	var writeErr error
 	if stdin != nil {
 		_, writeErr = io.Copy(channel, stdin)
 	}
 	_ = channel.CloseWrite()
-	<-outDone
+	sinkErr := <-outDone
 	_ = channel.Close()
-	res.out = []byte(buf.String())
 	res.status = <-statusDone
+	if sinkErr != nil {
+		return res, sinkErr
+	}
 	if writeErr != nil {
 		return res, fmt.Errorf("sending data to the host: %w", writeErr)
 	}
@@ -560,13 +622,6 @@ func (s *APIServer) auditFileOp(c *gin.Context, action, machine, remoteUser, pat
 		resource = "machine:" + machine
 	}
 	s.recordAudit(c, action, resource, meta)
-}
-
-// contentMeta identifies transferred content in an audit entry without
-// storing it.
-func contentMeta(b []byte) map[string]interface{} {
-	sum := sha256.Sum256(b)
-	return map[string]interface{}{"size": len(b), "sha256": hex.EncodeToString(sum[:])}
 }
 
 func (s *APIServer) listSSHKeys(c *gin.Context) {

@@ -312,6 +312,8 @@ func (s *PostgresStore) Migrate(ctx context.Context) error {
 	migrations = append(migrations, anomalyMigrations...)
 	migrations = append(migrations, commandMigrations...)
 	migrations = append(migrations, idpPollMigrations...)
+	migrations = append(migrations, idpIdentityMigrations...)
+	migrations = append(migrations, machineStateMigrations...)
 
 	for _, migration := range migrations {
 		if _, err := s.db.ExecContext(ctx, migration); err != nil {
@@ -739,13 +741,13 @@ func (s *PostgresStore) ListUsers(ctx context.Context, limit, offset int) ([]*co
 // CreateMachine creates a new machine
 func (s *PostgresStore) CreateMachine(ctx context.Context, machine *common.Machine) error {
 	tags, _ := json.Marshal(machine.Tags)
-	query := `INSERT INTO machines (id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at)
-			  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+	query := `INSERT INTO machines (id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at, admin_state)
+			  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE(NULLIF($11, ''), 'active'))`
 
 	_, err := s.db.ExecContext(ctx, query,
 		machine.ID, machine.Name, machine.Hostname, machine.Port, tags,
 		machine.AgentID, machine.IsActive, machine.LastSeenAt,
-		machine.CreatedAt, machine.UpdatedAt)
+		machine.CreatedAt, machine.UpdatedAt, machine.AdminState)
 
 	if err != nil {
 		return fmt.Errorf("failed to create machine: %w", err)
@@ -755,7 +757,7 @@ func (s *PostgresStore) CreateMachine(ctx context.Context, machine *common.Machi
 
 // GetMachine retrieves a machine by ID
 func (s *PostgresStore) GetMachine(ctx context.Context, id string) (*common.Machine, error) {
-	query := `SELECT id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at
+	query := `SELECT id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at, admin_state
 			  FROM machines WHERE id = $1`
 
 	machine := &common.Machine{}
@@ -763,7 +765,7 @@ func (s *PostgresStore) GetMachine(ctx context.Context, id string) (*common.Mach
 	err := s.db.QueryRowContext(ctx, query, id).Scan(
 		&machine.ID, &machine.Name, &machine.Hostname, &machine.Port, &tags,
 		&machine.AgentID, &machine.IsActive, &machine.LastSeenAt,
-		&machine.CreatedAt, &machine.UpdatedAt)
+		&machine.CreatedAt, &machine.UpdatedAt, &machine.AdminState)
 
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
@@ -778,7 +780,7 @@ func (s *PostgresStore) GetMachine(ctx context.Context, id string) (*common.Mach
 
 // GetMachineByName retrieves a machine by name
 func (s *PostgresStore) GetMachineByName(ctx context.Context, name string) (*common.Machine, error) {
-	query := `SELECT id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at
+	query := `SELECT id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at, admin_state
 			  FROM machines WHERE name = $1`
 
 	machine := &common.Machine{}
@@ -786,7 +788,7 @@ func (s *PostgresStore) GetMachineByName(ctx context.Context, name string) (*com
 	err := s.db.QueryRowContext(ctx, query, name).Scan(
 		&machine.ID, &machine.Name, &machine.Hostname, &machine.Port, &tags,
 		&machine.AgentID, &machine.IsActive, &machine.LastSeenAt,
-		&machine.CreatedAt, &machine.UpdatedAt)
+		&machine.CreatedAt, &machine.UpdatedAt, &machine.AdminState)
 
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
@@ -799,15 +801,18 @@ func (s *PostgresStore) GetMachineByName(ctx context.Context, name string) (*com
 	return machine, nil
 }
 
-// UpdateMachine updates an existing machine
+// UpdateMachine writes the fields an admin edits. An empty AdminState leaves
+// the stored one alone, so an edit cannot undo a concurrent revoke. IsActive
+// and LastSeenAt belong to SetMachineConnection and are not written.
 func (s *PostgresStore) UpdateMachine(ctx context.Context, machine *common.Machine) error {
 	tags, _ := json.Marshal(machine.Tags)
 	query := `UPDATE machines SET name = $1, hostname = $2, port = $3, tags = $4, agent_id = $5,
-			  is_active = $6, last_seen_at = $7, updated_at = $8 WHERE id = $9`
+			  is_active = is_active AND COALESCE(NULLIF($6, ''), admin_state) = 'active',
+			  admin_state = COALESCE(NULLIF($6, ''), admin_state), updated_at = $7 WHERE id = $8`
 
 	result, err := s.db.ExecContext(ctx, query,
 		machine.Name, machine.Hostname, machine.Port, tags, machine.AgentID,
-		machine.IsActive, machine.LastSeenAt, time.Now(), machine.ID)
+		machine.AdminState, time.Now(), machine.ID)
 
 	if err != nil {
 		return fmt.Errorf("failed to update machine: %w", err)
@@ -820,9 +825,28 @@ func (s *PostgresStore) UpdateMachine(ctx context.Context, machine *common.Machi
 	return nil
 }
 
+// SetMachineConnection records that a machine's agent connected (seenAt set)
+// or disconnected (seenAt nil), and returns the machine's admin state. It
+// writes nothing an admin can edit: the caller's copy of the machine dates
+// from when the agent connected.
+func (s *PostgresStore) SetMachineConnection(ctx context.Context, id string, connected bool, seenAt *time.Time) (string, error) {
+	var state string
+	err := s.db.QueryRowContext(ctx, `UPDATE machines
+		SET is_active = $2 AND admin_state = 'active', last_seen_at = COALESCE($3, last_seen_at), updated_at = $4
+		WHERE id = $1 RETURNING admin_state`, id, connected, seenAt, time.Now()).Scan(&state)
+	if err == sql.ErrNoRows {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("failed to set machine connection: %w", err)
+	}
+	return state, nil
+}
+
 // DeleteMachine deletes a machine and its dependent rows (permissions,
-// access requests, and sessions). Session recording files on disk are left for
-// the retention job / operator cleanup — the FK cascade is what unblocks UI delete.
+// access requests, and sessions), and revokes its agent's certificates.
+// Session recording files on disk are left for the retention job / operator
+// cleanup — the FK cascade is what unblocks UI delete.
 func (s *PostgresStore) DeleteMachine(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -840,6 +864,12 @@ func (s *PostgresStore) DeleteMachine(ctx context.Context, id string) error {
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE machine_id = $1`, id); err != nil {
 		return fmt.Errorf("failed to delete machine sessions: %w", err)
+	}
+
+	// The certificate records stay, as the history of what was issued.
+	if _, err := tx.ExecContext(ctx, `UPDATE ssh_certificates SET revoked_at = NOW(), revoke_reason = 'machine deleted'
+		WHERE subject_id = $1 AND cert_type = $2 AND revoked_at IS NULL`, id, common.CATypeHost); err != nil {
+		return fmt.Errorf("failed to revoke machine certificates: %w", err)
 	}
 
 	result, err := tx.ExecContext(ctx, `DELETE FROM machines WHERE id = $1`, id)
@@ -880,7 +910,7 @@ func (s *PostgresStore) ListMachineSessions(ctx context.Context, machineID strin
 
 // ListMachines lists machines with pagination
 func (s *PostgresStore) ListMachines(ctx context.Context, limit, offset int) ([]*common.Machine, error) {
-	query := `SELECT id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at
+	query := `SELECT id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at, admin_state
 			  FROM machines ORDER BY created_at DESC LIMIT $1 OFFSET $2`
 
 	rows, err := s.db.QueryContext(ctx, query, limit, offset)
@@ -895,7 +925,7 @@ func (s *PostgresStore) ListMachines(ctx context.Context, limit, offset int) ([]
 		var tags []byte
 		if err := rows.Scan(&machine.ID, &machine.Name, &machine.Hostname, &machine.Port, &tags,
 			&machine.AgentID, &machine.IsActive, &machine.LastSeenAt,
-			&machine.CreatedAt, &machine.UpdatedAt); err != nil {
+			&machine.CreatedAt, &machine.UpdatedAt, &machine.AdminState); err != nil {
 			return nil, fmt.Errorf("failed to scan machine: %w", err)
 		}
 		json.Unmarshal(tags, &machine.Tags)
@@ -907,7 +937,7 @@ func (s *PostgresStore) ListMachines(ctx context.Context, limit, offset int) ([]
 
 // ListActiveMachines lists active machines
 func (s *PostgresStore) ListActiveMachines(ctx context.Context) ([]*common.Machine, error) {
-	query := `SELECT id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at
+	query := `SELECT id, name, hostname, port, tags, agent_id, is_active, last_seen_at, created_at, updated_at, admin_state
 			  FROM machines WHERE is_active = true ORDER BY name`
 
 	rows, err := s.db.QueryContext(ctx, query)
@@ -922,7 +952,7 @@ func (s *PostgresStore) ListActiveMachines(ctx context.Context) ([]*common.Machi
 		var tags []byte
 		if err := rows.Scan(&machine.ID, &machine.Name, &machine.Hostname, &machine.Port, &tags,
 			&machine.AgentID, &machine.IsActive, &machine.LastSeenAt,
-			&machine.CreatedAt, &machine.UpdatedAt); err != nil {
+			&machine.CreatedAt, &machine.UpdatedAt, &machine.AdminState); err != nil {
 			return nil, fmt.Errorf("failed to scan machine: %w", err)
 		}
 		json.Unmarshal(tags, &machine.Tags)

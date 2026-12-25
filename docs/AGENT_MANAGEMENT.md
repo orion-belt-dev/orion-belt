@@ -15,7 +15,24 @@ admin or operator, and is audited as `agent.command`.
 
 The same commands go through `POST /api/v1/admin/agents/{machine_id}/command`
 with `{"command": "orion:reload"}`, `orion:drain [seconds]`, `orion:undrain`
-or `orion:update <url> <sha256> [drain-seconds]`.
+or `orion:update <url> <sha256> [drain-seconds]`. They need the admin or
+operator role: the gateway and the agent both refuse an `orion:*` command sent
+in a user's session, and the gateway audits it as `session.command.denied`.
+
+## Pause, revoke and archive
+
+A machine's admin state says whether it may be used. It is separate from
+whether the agent is connected, and an agent that reconnects does not change it.
+
+| State | New sessions, tunnels, `kubectl` | Agent |
+|---|---|---|
+| `active` | allowed | connects |
+| `paused` | refused | stays connected; running sessions continue |
+| `revoked`, `archived` | refused | disconnected and refused, which ends its running sessions |
+
+Set it on the console's **Agents** page, with `oadmin machines update <machine>
+--state paused`, or with `PUT /api/v1/admin/machines/{id}` and
+`{"admin_state": "paused"}`. Setting `active` undoes any of the others.
 
 ## Reload
 
@@ -25,7 +42,7 @@ change while it stays connected:
 - `agent.tags`
 - `agent.tunnels` (RDP/VNC relay addresses)
 - `agent.kubernetes` connection settings (API server, token, CA)
-- `agent.remote_update`
+- `agent.remote_update` and `agent.allow_unsigned_update`
 
 Changing the gateway address, credentials (`auth`), the agent name, or
 turning Kubernetes on or off needs a restart: reload lists these under
@@ -54,8 +71,9 @@ oadmin agents update web-01 \
 ```
 
 1. The agent downloads the URL (https only; a binary or a release
-   `.tar.gz`, at most 512 MB) and checks its SHA-256. A mismatch stops here
-   with nothing changed.
+   `.tar.gz`, at most 512 MB) and checks its SHA-256. It then downloads
+   `<url>.sig` and checks that the Orion Belt release key signed the file.
+   Every release archive has one. If either check fails, nothing is changed.
 2. The binary is written next to the running one as `<binary>.new`.
 3. The agent drains (`--drain-timeout`, 600 seconds by default), moves the
    current binary to `<binary>.old`, puts the new one in place and restarts
@@ -68,6 +86,10 @@ Packaged installs (deb, rpm, apk) are better updated with the package
 manager, which the next package upgrade would otherwise overwrite. In
 containers, update the image instead: a restarted container starts from its
 image again.
+
+To update agents to your own builds, set `agent.allow_unsigned_update: true` in
+each agent's config and reload it. The signature is then not checked; the
+SHA-256 still is.
 
 Set `agent.remote_update: false` in an agent's config to refuse remote
 updates on that agent.

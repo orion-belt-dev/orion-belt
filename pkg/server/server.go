@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -552,6 +554,22 @@ func (s *Server) handleAgentCertAuth(conn ssh.ConnMetadata, cert *ssh.Certificat
 		s.logger.Warn("Agent cert auth: unknown machine %s", conn.User())
 		return nil, fmt.Errorf("authentication failed")
 	}
+	// Names are reused, so the principal alone does not say which machine the
+	// certificate was issued to: a deleted machine's certificate must not
+	// open its replacement.
+	issued, err := s.store.GetSSHCertificateBySerial(context.Background(), strconv.FormatUint(cert.Serial, 10))
+	if err != nil {
+		s.logger.Warn("Agent cert auth: no record of the certificate presented for %s: %v", machine.Name, err)
+		return nil, fmt.Errorf("authentication failed")
+	}
+	if issued.SubjectID != machine.ID || issued.RevokedAt != nil {
+		s.logger.Warn("Agent cert auth: certificate %s is not valid for the machine now named %s", issued.Serial, machine.Name)
+		return nil, fmt.Errorf("authentication failed")
+	}
+	if !machine.AgentAllowed() {
+		s.logger.Warn("Agent cert auth: machine %s is %s", machine.Name, machine.AdminState)
+		return nil, fmt.Errorf("authentication failed")
+	}
 
 	return &ssh.Permissions{
 		Extensions: map[string]string{
@@ -580,6 +598,16 @@ func (s *Server) handleLegacyPublicKeyAuth(conn ssh.ConnMetadata, key ssh.Public
 	if s.config.Auth.MFARequired && !user.MFAEnabled {
 		s.logger.Warn("SSH denied for %s: MFA enrollment required", username)
 		return nil, fmt.Errorf("mfa enrollment required")
+	}
+
+	// An agent without a certificate signs in as the user its machine names.
+	switch machine, err := s.store.GetMachineByName(context.Background(), user.Username); {
+	case err == nil && machine.AgentID == user.ID && !machine.AgentAllowed():
+		s.logger.Warn("Agent auth: machine %s is %s", machine.Name, machine.AdminState)
+		return nil, fmt.Errorf("authentication failed")
+	case err != nil && !errors.Is(err, database.ErrNotFound):
+		s.logger.Error("Agent auth: machine lookup for %s failed: %v", user.Username, err)
+		return nil, fmt.Errorf("authentication failed")
 	}
 
 	// Store user info in permissions
@@ -628,14 +656,24 @@ func (s *Server) handleAgentConnection(sshConn *ssh.ServerConn, chans <-chan ssh
 	}
 	metrics.Default.SetAgentsConnected(int64(agentCount))
 
-	// Update machine status
+	// Record the connection, and read the admin state again now that
+	// DisconnectAgent can find this agent: a revoke that landed since it
+	// authenticated closes the connection here.
 	ctx := context.Background()
 	now := time.Now()
-	machine.IsActive = true
-	machine.LastSeenAt = &now
-	s.store.UpdateMachine(ctx, machine)
-
-	s.logger.Info("Agent registered: %s", machine.Name)
+	state, err := s.store.SetMachineConnection(ctx, machine.ID, true, &now)
+	switch {
+	case errors.Is(err, database.ErrNotFound):
+		s.logger.Warn("Agent %s: its machine was deleted; closing the connection", machine.Name)
+		sshConn.Close()
+	case err != nil:
+		s.logger.Error("Failed to record agent %s as connected: %v", machine.Name, err)
+	case !common.MachineStateAllowsAgent(state):
+		s.logger.Warn("Agent %s: its machine is %s; closing the connection", machine.Name, state)
+		sshConn.Close()
+	default:
+		s.logger.Info("Agent registered: %s", machine.Name)
+	}
 
 	// Handle global requests (keepalive + host-cert renewal)
 	go func() {
@@ -696,9 +734,9 @@ func (s *Server) handleAgentConnection(sshConn *ssh.ServerConn, chans <-chan ssh
 		return
 	}
 
-	// Update machine status
-	machine.IsActive = false
-	s.store.UpdateMachine(ctx, machine)
+	if _, err := s.store.SetMachineConnection(ctx, machine.ID, false, nil); err != nil && !errors.Is(err, database.ErrNotFound) {
+		s.logger.Error("Failed to record agent %s as disconnected: %v", machine.Name, err)
+	}
 
 	s.logger.Info("Agent disconnected: %s", machine.Name)
 }
@@ -890,6 +928,10 @@ func (s *Server) proxyToMachine(clientChannel ssh.Channel, commandLine, userID, 
 func parseExecTarget(commandLine string) (remoteUser, machineName, remoteCommand string) {
 	target, remoteCommand, _ := strings.Cut(commandLine, " ")
 	if user, machine, ok := strings.Cut(target, "@"); ok {
+		// Never empty: agents take an exec without a user as the gateway's own.
+		if user == "" {
+			user = "root"
+		}
 		return user, machine, remoteCommand
 	}
 	return "root", target, remoteCommand
@@ -956,7 +998,11 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 
 	// Command rules are checked before a session or agent channel exists,
 	// so a refused command never reaches the machine.
-	if d := common.CheckCommandRules(authCtx, s.store, machine, remoteCommand, remoteCommand == ""); !d.Allowed {
+	d := common.CommandDecision{Reason: "orion:* commands manage the agent; an admin or operator sends them with oadmin agents"}
+	if !common.IsAgentControlCommand(remoteCommand) {
+		d = common.CheckCommandRules(authCtx, s.store, machine, remoteCommand, remoteCommand == "")
+	}
+	if !d.Allowed {
 		s.logger.Warn("Command refused for %s on %s@%s: %s", username, remoteUser, machineName, d.Reason)
 		authSpan.SetStatus(codes.Error, "command refused")
 		authSpan.End()
@@ -971,18 +1017,21 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 
 	authSpan.End()
 
+	if !machine.SessionsAllowed() {
+		tracing.SetAttributes(span, attribute.String("orion.target.admin_state", machine.AdminState))
+		span.SetStatus(codes.Error, "machine "+machine.AdminState)
+		clientChannel.Write([]byte(fmt.Sprintf("Machine %s is %s by an administrator\n", machineName, machine.AdminState)))
+		clientChannel.SendRequest("exit-status", false, []byte{0, 0, 0, 1})
+		return
+	}
+
 	// Get agent connection
 	s.agentsMu.RLock()
 	agentConn, exists := s.agents[machine.ID]
 	s.agentsMu.RUnlock()
 
-	if !exists || !machine.IsActive {
-		// "Agent not connected" and "machine deactivated" look identical to
-		// the user but mean different things to an operator reading a trace.
-		tracing.SetAttributes(span,
-			attribute.Bool("orion.agent.connected", exists),
-			attribute.Bool("orion.target.active", machine.IsActive),
-		)
+	if !exists {
+		tracing.SetAttributes(span, attribute.Bool("orion.agent.connected", false))
 		span.SetStatus(codes.Error, "machine unavailable")
 		clientChannel.Write([]byte("Machine is not available\n"))
 		clientChannel.SendRequest("exit-status", false, []byte{0, 0, 0, 1})
@@ -1014,16 +1063,19 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 	}
 	defer s.sessions.End(session.ID)
 
-	// TODO(security): fail closed when the session record or recording cannot
-	// be created. Today both errors are logged and the session still starts,
-	// so an SSH session can run with no audit trail (e.g. recording disk full
-	// or unwritable). The web terminal already refuses in this case
-	// (pkg/api/terminal.go); this path should match it: write an error to
-	// the client, send exit-status 1, and return before opening the agent
-	// channel.
+	// Without a session record and a recording there is no audit trail, so
+	// the session does not start. The web terminal does the same.
+	refuse := func(what string, err error) {
+		s.logger.Error("Refusing SSH session for %s on %s: %s: %v", username, machineName, what, err)
+		tracing.RecordError(span, err)
+		clientChannel.Write([]byte("Session refused: it could not be recorded. Contact your administrator\n"))
+		clientChannel.SendRequest("exit-status", false, []byte{0, 0, 0, 1})
+	}
 	if err := s.store.CreateSession(ctx, session); err != nil {
-		s.logger.Error("Failed to create session record: %v", err)
-	} else if flags, err := anomaly.Check(ctx, s.store, session, machine, ""); err != nil {
+		refuse("create session record", err)
+		return
+	}
+	if flags, err := anomaly.Check(ctx, s.store, session, machine, ""); err != nil {
 		// Flagging is advisory: a failure is logged, never fatal to the session.
 		s.logger.Warn("Anomaly check failed for session %s: %v", session.ID, err)
 	} else {
@@ -1035,7 +1087,11 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 	// Start recording
 	sessionRecorder, err := s.recorder.StartRecording(session.ID)
 	if err != nil {
-		s.logger.Error("Failed to start recording: %v", err)
+		refuse("start recording", err)
+		if err := s.store.EndSession(context.WithoutCancel(ctx), session.ID, time.Now()); err != nil {
+			s.logger.Error("Failed to close session record %s: %v", session.ID, err)
+		}
+		return
 	}
 	// Deferred so every way out, including a failed agent channel, closes
 	// the record and writes the recording (it was left in memory before).
@@ -1045,8 +1101,11 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 		if err := s.store.EndSession(endCtx, session.ID, time.Now()); err != nil {
 			s.logger.Error("Failed to close session record %s: %v", session.ID, err)
 		}
-		if sessionRecorder != nil {
-			_ = s.recorder.StopRecording(session.ID)
+		if err := s.recorder.StopRecording(session.ID); err != nil {
+			entry := common.NewRecordingFailedAudit(session, "", err)
+			if err := s.store.CreateAuditLog(endCtx, entry); err != nil {
+				s.logger.Error("Failed to audit the lost recording of session %s: %v", session.ID, err)
+			}
 		}
 	}()
 
@@ -1390,6 +1449,13 @@ func (s *Server) handleAgentCertRenewal(req *ssh.Request, machine *common.Machin
 		req.Reply(false, []byte("public key mismatch"))
 		return
 	}
+	// machine dates from when the agent connected; it may be gone since.
+	current, err := s.store.GetMachine(context.Background(), machine.ID)
+	if err != nil || !current.AgentAllowed() {
+		s.logger.Warn("agent cert renewal for %s refused: machine deleted, revoked or archived", machine.Name)
+		req.Reply(false, []byte("machine may not connect"))
+		return
+	}
 	cert, err := s.ca.IssueHostCert(context.Background(), machine.ID, []string{machine.Name}, pub, s.ca.HostCertTTL())
 	if err != nil {
 		s.logger.Warn("agent cert renewal for %s failed: %v", machine.Name, err)
@@ -1627,6 +1693,10 @@ func (s *Server) DisconnectAgent(machineID string) error {
 	return nil
 }
 
+// maxAgentOutput caps the output of an admin's agent command, which is kept
+// in memory and returned as JSON.
+const maxAgentOutput = 4 << 20
+
 // SendAgentCommand opens a session to a connected agent and runs a control/exec command.
 func (s *Server) SendAgentCommand(machineID, command string) ([]byte, error) {
 	s.agentsMu.RLock()
@@ -1655,20 +1725,26 @@ func (s *Server) SendAgentCommand(machineID, command string) ([]byte, error) {
 		return nil, fmt.Errorf("command rejected by agent")
 	}
 
-	var buf strings.Builder
-	done := make(chan struct{})
+	var out []byte
+	done := make(chan error, 1)
 	go func() {
-		io.Copy(&buf, channel)
-		close(done)
+		var err error
+		out, err = io.ReadAll(io.LimitReader(channel, maxAgentOutput+1))
+		done <- err
 	}()
 
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			return nil, fmt.Errorf("read agent output: %w", err)
+		}
 	case <-time.After(agentCommandTimeout):
 		return nil, fmt.Errorf("agent command timed out")
 	}
-
-	return []byte(buf.String()), nil
+	if len(out) > maxAgentOutput {
+		return nil, fmt.Errorf("agent command output is over %d MB", maxAgentOutput>>20)
+	}
+	return out, nil
 }
 
 func resolveDirWithCreate(path, fallback string, logger *common.Logger) string {

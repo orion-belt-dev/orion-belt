@@ -217,6 +217,17 @@ orion-belt-server user delete alice
 # Output: User 'alice' deleted successfully.
 ```
 
+### Unlink Single Sign-On
+
+```bash
+orion-belt-server user unlink-sso <username>
+orion-belt-server user unlink-sso --all
+```
+
+Removes the link between a user and their identity provider account. Their
+next single sign-on links the account it comes from. See
+[SETUP.md](SETUP.md#single-sign-on-oidc).
+
 ## Permission Management
 
 ### Grant Permission

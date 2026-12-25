@@ -214,7 +214,7 @@ func (s *APIServer) generateAgentInstallScript(c *gin.Context) {
 		_, hostCAPublicKey = s.ca.ExportPublicKeys()
 	} else {
 		// Legacy path: unchanged synthetic "agent user" mechanism.
-		agentUser := common.NewUser(name, fmt.Sprintf("%s@agent.orion-belt", name), pubKey, false)
+		agentUser := common.NewUser(name, common.AgentUserEmail(name), pubKey, false)
 		if err := s.store.CreateUser(ctx, agentUser); err != nil {
 			s.logger.Error("Failed to create agent user: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to register agent"})

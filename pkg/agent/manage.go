@@ -21,6 +21,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ProtonMail/go-crypto/openpgp"
+	"github.com/orion-belt-dev/orion-belt/packaging/keys"
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
 )
 
@@ -181,6 +183,10 @@ func (a *Agent) reload() (applied, restartRequired []string, err error) {
 		cur.Agent.RemoteUpdate = next.Agent.RemoteUpdate
 		applied = append(applied, "agent.remote_update")
 	}
+	if next.Agent.AllowUnsignedUpdate != cur.Agent.AllowUnsignedUpdate {
+		cur.Agent.AllowUnsignedUpdate = next.Agent.AllowUnsignedUpdate
+		applied = append(applied, "agent.allow_unsigned_update")
+	}
 	a.cfgMu.Unlock()
 
 	if kubeChanged {
@@ -210,8 +216,8 @@ func mapsEqual(a, b map[string]string) bool {
 
 // --- update -----------------------------------------------------------------
 
-// Seams for tests: where the running binary is, how it is downloaded, and
-// how big a download may be.
+// Seams for tests: where the running binary is, the key that signs releases,
+// how they are downloaded, and how big a download may be.
 var (
 	agentExecutable = func() (string, error) {
 		p, err := os.Executable()
@@ -220,6 +226,7 @@ var (
 		}
 		return filepath.EvalSymlinks(p)
 	}
+	releaseKey       = keys.ReleaseKey
 	updateHTTPClient = &http.Client{Timeout: 5 * time.Minute}
 	maxUpdateBytes   = int64(512 << 20)
 )
@@ -231,6 +238,9 @@ type updateRequest struct {
 	URL          string
 	SHA256       string
 	DrainTimeout time.Duration
+	// AllowUnsigned skips the release signature. It comes from the agent's
+	// own config, never from the command.
+	AllowUnsigned bool
 }
 
 // parseUpdate reads "orion:update <https-url> <sha256> [drain-seconds]".
@@ -257,7 +267,54 @@ func parseUpdate(fields []string) (updateRequest, error) {
 	return req, nil
 }
 
-// stageUpdate downloads the binary, checks its SHA-256 before anything is
+func download(ctx context.Context, url string, limit int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := updateHTTPClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("download: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("download: %s", resp.Status)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return nil, fmt.Errorf("download: %w", err)
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("download larger than %d bytes", limit)
+	}
+	return data, nil
+}
+
+// verifyRelease checks data against the detached signature published next to
+// it as <url>.sig, made with the release key built into this agent. The
+// checksum in the command only proves the file is the one the sender named.
+func verifyRelease(ctx context.Context, fileURL string, data []byte) error {
+	const hint = "to run your own builds, set agent.allow_unsigned_update: true in this agent's config"
+	u, err := url.Parse(fileURL)
+	if err != nil {
+		return err
+	}
+	u.Path, u.RawPath = u.Path+".sig", ""
+	sig, err := download(ctx, u.String(), 64<<10)
+	if err != nil {
+		return fmt.Errorf("release signature %s: %w (%s)", u.Redacted(), err, hint)
+	}
+	ring, err := openpgp.ReadArmoredKeyRing(strings.NewReader(releaseKey()))
+	if err != nil {
+		return fmt.Errorf("release key: %w", err)
+	}
+	if _, err := openpgp.CheckDetachedSignature(ring, bytes.NewReader(data), bytes.NewReader(sig), nil); err != nil {
+		return fmt.Errorf("release signature: %w (%s)", err, hint)
+	}
+	return nil
+}
+
+// stageUpdate downloads the binary, checks its SHA-256 and signature before anything is
 // written, and writes it next to the running executable as <exe>.new. A
 // .tar.gz release archive is accepted; its orion-belt-agent entry is used.
 func stageUpdate(ctx context.Context, req updateRequest) (staged, exe string, err error) {
@@ -265,28 +322,18 @@ func stageUpdate(ctx context.Context, req updateRequest) (staged, exe string, er
 	if err != nil {
 		return "", "", fmt.Errorf("locate agent binary: %w", err)
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, req.URL, nil)
+	data, err := download(ctx, req.URL, maxUpdateBytes)
 	if err != nil {
 		return "", "", err
-	}
-	resp, err := updateHTTPClient.Do(httpReq)
-	if err != nil {
-		return "", "", fmt.Errorf("download: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", "", fmt.Errorf("download: %s", resp.Status)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxUpdateBytes+1))
-	if err != nil {
-		return "", "", fmt.Errorf("download: %w", err)
-	}
-	if int64(len(data)) > maxUpdateBytes {
-		return "", "", fmt.Errorf("download larger than %d bytes", maxUpdateBytes)
 	}
 	sum := sha256.Sum256(data)
 	if got := hex.EncodeToString(sum[:]); got != req.SHA256 {
 		return "", "", fmt.Errorf("sha256 mismatch: got %s, want %s", got, req.SHA256)
+	}
+	if !req.AllowUnsigned {
+		if err := verifyRelease(ctx, req.URL, data); err != nil {
+			return "", "", err
+		}
 	}
 	bin := data
 	if len(data) > 2 && data[0] == 0x1f && data[1] == 0x8b {
@@ -414,6 +461,7 @@ func (a *Agent) manageCommand(cmd string) (result map[string]interface{}, verb s
 		if err != nil {
 			return fail(err), verb, true
 		}
+		req.AllowUnsigned = a.agentConfig().AllowUnsignedUpdate
 		ctx, cancel := context.WithTimeout(context.Background(), updateHTTPClient.Timeout)
 		defer cancel()
 		staged, exe, err := stageUpdate(ctx, req)

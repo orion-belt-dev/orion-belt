@@ -346,6 +346,9 @@ func TestGateway_AgentLifecycle(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), `ran "orion:ping"`) {
 		t.Errorf("SendAgentCommand = %q, %v", out, err)
 	}
+	if _, err := h.srv.SendAgentCommand(h.machine.ID, "flood"); err == nil || !strings.Contains(err.Error(), "output is over") {
+		t.Errorf("SendAgentCommand(flood) = %v", err)
+	}
 	if _, err := h.srv.SendAgentCommand(h.machine.ID, "refuse"); err == nil {
 		t.Error("refused agent command reported success")
 	}

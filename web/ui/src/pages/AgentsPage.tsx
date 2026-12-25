@@ -8,16 +8,12 @@ import { useToast } from "../components/Toast";
 import { fmtTime, shortId } from "../lib/format";
 import { Pagination, SortTh, TableToolbar, useTableState } from "../components/DataTable";
 
-function tagStatus(m: Machine) {
-  return (m.tags && m.tags.status) || "";
+function adminState(m: Machine) {
+  return m.admin_state || "active";
 }
 
 function isRevoked(m: Machine) {
-  return tagStatus(m) === "revoked";
-}
-
-function isPaused(m: Machine) {
-  return tagStatus(m) === "paused" || (!m.is_active && !isRevoked(m) && tagStatus(m) !== "archived");
+  return adminState(m) === "revoked";
 }
 
 export function AgentsPage() {
@@ -52,10 +48,10 @@ export function AgentsPage() {
         if (key === "name") return m.name;
         if (key === "host") return `${m.hostname}:${m.port}`;
         if (key === "tunnel") return connected.has(m.id) || connected.has(m.name) ? 1 : 0;
-        if (key === "status") return tagStatus(m) || (m.is_active ? "active" : "inactive");
+        if (key === "status") return adminState(m);
         return "";
       },
-      (m) => `${m.name} ${m.hostname} ${m.id} ${tagStatus(m)}`,
+      (m) => `${m.name} ${m.hostname} ${m.id} ${adminState(m)}`,
     );
   }, [machines, connected, processRows]);
 
@@ -119,39 +115,22 @@ export function AgentsPage() {
     setEditing(null);
   }
 
-  async function pause(m: Machine) {
-    const tags = { ...m.tags, status: "paused" };
-    await patchMachine(m.id, { is_active: false, tags }, "Agent paused (sessions blocked)");
-  }
-
-  async function resume(m: Machine) {
-    const tags = { ...m.tags };
-    delete tags.status;
-    await patchMachine(m.id, { is_active: true, tags }, "Agent resumed");
+  async function setState(m: Machine, state: string, okMsg: string) {
+    await patchMachine(m.id, { admin_state: state }, okMsg);
   }
 
   async function revoke(m: Machine) {
-    if (!confirm(`Revoke agent ${m.name}? It cannot connect until re-enrolled.`)) return;
-    const tags = { ...m.tags, status: "revoked" };
-    await patchMachine(m.id, { is_active: false, tags }, "Agent revoked");
-    if (connected.has(m.id) || connected.has(m.name)) {
-      try {
-        await api(`/admin/agents/${encodeURIComponent(m.id)}/disconnect`, { method: "POST", body: "{}" });
-      } catch {
-        /* offline is fine */
-      }
-    }
-    refresh();
+    if (!confirm(`Revoke agent ${m.name}? It is disconnected and cannot connect until you restore it.`)) return;
+    await setState(m, "revoked", "Agent revoked");
   }
 
   async function archive(m: Machine) {
-    if (!confirm(`Archive ${m.name}?`)) return;
-    const tags = { ...m.tags, status: "archived" };
-    await patchMachine(m.id, { is_active: false, tags }, "Agent archived");
+    if (!confirm(`Archive ${m.name}? Its agent is disconnected and cannot connect until you restore it.`)) return;
+    await setState(m, "archived", "Agent archived");
   }
 
   async function remove(m: Machine) {
-    if (!isRevoked(m) && tagStatus(m) !== "archived") {
+    if (!isRevoked(m) && adminState(m) !== "archived") {
       toast("Delete is only allowed after revoke (or archive)", "err");
       return;
     }
@@ -246,14 +225,10 @@ export function AgentsPage() {
               {processed.rows.map((m) => {
                 const up = connected.has(m.id) || connected.has(m.name);
                 const revoked = isRevoked(m);
-                const paused = isPaused(m);
-                const archived = tagStatus(m) === "archived";
-                let state = "registered";
-                if (revoked) state = "revoked";
-                else if (archived) state = "archived";
-                else if (paused) state = "paused";
-                else if (up) state = "online";
-                else state = "offline";
+                const paused = adminState(m) === "paused";
+                const archived = adminState(m) === "archived";
+                let state = adminState(m) as string;
+                if (state === "active") state = up ? "online" : "offline";
                 return (
                   <tr key={m.id}>
                     <td>
@@ -277,12 +252,12 @@ export function AgentsPage() {
                         <button type="button" className="btn secondary sm" onClick={() => startEdit(m)}>
                           Edit
                         </button>
-                        {paused || (!m.is_active && !revoked && !archived) ? (
-                          <button type="button" className="btn secondary sm" onClick={() => void resume(m)}>
-                            Resume
+                        {paused || revoked || archived ? (
+                          <button type="button" className="btn secondary sm" onClick={() => void setState(m, "active", paused ? "Agent resumed" : "Agent restored")}>
+                            {paused ? "Resume" : "Restore"}
                           </button>
                         ) : (
-                          <button type="button" className="btn secondary sm" disabled={revoked || archived} onClick={() => void pause(m)}>
+                          <button type="button" className="btn secondary sm" onClick={() => void setState(m, "paused", "Agent paused (new sessions blocked)")}>
                             Pause
                           </button>
                         )}

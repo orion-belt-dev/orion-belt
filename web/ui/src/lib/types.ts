@@ -19,6 +19,7 @@ export type Machine = {
   hostname: string;
   port: number;
   is_active?: boolean;
+  admin_state?: "active" | "paused" | "revoked" | "archived";
   tags?: Record<string, string>;
   agent_id?: string;
   last_seen_at?: string | null;

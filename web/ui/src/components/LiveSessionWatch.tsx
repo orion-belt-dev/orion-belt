@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { getJwt, getSessionToken } from "../lib/api";
+import { openSocket } from "../lib/api";
 import { shortId } from "../lib/format";
 
 export function LiveSessionWatch({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
@@ -30,14 +30,7 @@ export function LiveSessionWatch({ sessionId, onClose }: { sessionId: string; on
       /* ignore */
     }
 
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const q = new URLSearchParams();
-    const session = getSessionToken();
-    const jwt = getJwt();
-    if (session) q.set("token", session);
-    if (jwt) q.set("access_token", jwt);
-    const ws = new WebSocket(`${proto}://${location.host}/api/v1/sessions/${encodeURIComponent(sessionId)}/watch?${q}`);
-    ws.binaryType = "arraybuffer";
+    const ws = openSocket(`/sessions/${encodeURIComponent(sessionId)}/watch`);
     ws.addEventListener("open", () => setStatus("live"));
     ws.addEventListener("message", (ev) => {
       if (typeof ev.data === "string") {

@@ -5,7 +5,8 @@
 .DESCRIPTION
   No administrator rights are needed: the clients go to
   %LOCALAPPDATA%\Programs\orion-belt, which is added to your PATH. Every
-  download is checked against the release's checksums.txt.
+  download is checked against the release's checksums.txt, which must be
+  signed by the release key below.
 
     irm https://pkgs.orion-belt.dev/install.ps1 | iex
 
@@ -17,6 +18,9 @@
   Release tag to install (default: the latest).
 .PARAMETER InstallDir
   Where the clients go (default: %LOCALAPPDATA%\Programs\orion-belt).
+.PARAMETER AllowUnsigned
+  Skip the signature check, for a mirror of your own builds or a release that
+  has no checksums.txt.rsa.sig.
 .PARAMETER Uninstall
   Remove the clients and their PATH entry. Your client.yaml is kept.
 #>
@@ -24,6 +28,7 @@
 param(
     [string]$Version = "",
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "Programs\orion-belt"),
+    [switch]$AllowUnsigned,
     [switch]$Uninstall
 )
 
@@ -31,6 +36,9 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue" # Invoke-WebRequest is far faster without it
 $Repo = "orion-belt-dev/orion-belt"
 $Pkgs = if ($env:ORION_PKGS_URL) { $env:ORION_PKGS_URL.TrimEnd("/") } else { "https://pkgs.orion-belt.dev" }
+# Modulus of the RSA release key, packaging/keys/orion-belt.rsa.pub (exponent
+# 65537). Windows has no gpg; .NET checks an RSA signature by itself.
+$ReleaseModulus = "row3aPjFtwygOVc0dtwgE6phH0pQHqvMtuxLzueVXTNPV63eXWLn2tsCPq4Wbdev16WjdxnYK76O3XDq9AcXpy2wjw+nIlC3ndGIKNyzJv1/4Bqnzu/sI1v66H9C9+HxWUr+dgKBYxByLRinIeYHIZ3+h7mN+S6Mx3S4YfeSYePCrW24wgYSgyZHdoNy391P6kIHEGC2gFDFnkZAfKOpCFQTWImaYCW6p1aEfEfdJPB/RK5aEibeaHq0eITCy/e40AxtoiHepqVGM3LHBzP6EQ/n4mQVVIVrVAdL+0rVamRHj9EAccrXaNnre+FZKCQbiOlfihraUT/eekBPEvXJ62rUVsO4VtGT7XX+lszKjPsDKi0N3M3hsHHebdD/bWczHS1m4EkEe9Pd6S3yhdyLoNpCmtTZjAAcNeavpz92ybY/JxrEUOZzYLYqmlKFMoxYA/JAyWFEKBuQiN357/Jg1CGQGm77zAfxYKqAmRZ8wFmpEuGrF/CJKpKoLoARuuUN/1Ootfmx4148zYZNXhhw6n/0PGif7stvAjxPAIzB+POqfw97XHSIrLzldhzt6ge2Q+WTHQGpvk2GG/J5RAcMOn/FqUwFJlnTyV533a2SkK9uvl5IKvXHgJ7BuU2CIeD6QF8FQNdYxm7RcioIJWVbPEIdvePt5KgZi2iZ2r7iV0c="
 $Tools = @("osh.exe", "ocp.exe", "oadmin.exe")
 
 function Say([string]$msg) { Write-Host "orion-belt-install: $msg" }
@@ -60,9 +68,29 @@ function Get-BaseUrl([string]$tag) {
     return "https://github.com/$Repo/releases/download/$tag"
 }
 
+function Assert-Signed([string]$file, [string]$sig) {
+    $key = New-Object System.Security.Cryptography.RSAParameters
+    $key.Modulus = [Convert]::FromBase64String($ReleaseModulus)
+    $key.Exponent = [byte[]](1, 0, 1)
+    $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+    try {
+        $rsa.ImportParameters($key)
+        $ok = $rsa.VerifyData([IO.File]::ReadAllBytes($file), "SHA256", [IO.File]::ReadAllBytes($sig))
+    } finally { $rsa.Dispose() }
+    if (-not $ok) { throw "checksums.txt is not signed by the Orion Belt release key" }
+}
+
 function Get-Verified([string]$base, [string]$name, [string]$dest) {
-    $sums = Join-Path $env:TEMP "orion-belt-checksums.txt"
+    $sums = Join-Path (Split-Path $dest) "checksums.txt"
     Invoke-WebRequest -UseBasicParsing -Uri "$base/checksums.txt" -OutFile $sums
+    if ($AllowUnsigned) {
+        Say "WARNING: -AllowUnsigned: the release signature is not checked"
+    } else {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "$base/checksums.txt.rsa.sig" -OutFile "$sums.rsa.sig"
+        } catch { throw "no signature for checksums.txt at $base (-AllowUnsigned skips the check): $_" }
+        Assert-Signed $sums "$sums.rsa.sig"
+    }
     Say "downloading $name"
     Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $dest
     $line = Get-Content $sums | Where-Object { ($_ -split "\s+")[1] -eq $name } | Select-Object -First 1
