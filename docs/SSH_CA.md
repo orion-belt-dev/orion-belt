@@ -87,6 +87,10 @@ oadmin ca revoke <serial> [--reason "..."]
 A revocation takes effect immediately on the gateway process that handled it.
 Other gateway processes pick it up within 30 seconds.
 
+An agent's certificate is valid only for the machine it was issued to, not for
+another machine with the same name. Deleting a machine revokes its agent's
+certificates.
+
 ## Migrating
 
 | State | Behavior |

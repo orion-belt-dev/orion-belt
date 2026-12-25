@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -551,6 +552,18 @@ func (s *Server) handleAgentCertAuth(conn ssh.ConnMetadata, cert *ssh.Certificat
 	machine, err := s.store.GetMachineByName(context.Background(), conn.User())
 	if err != nil {
 		s.logger.Warn("Agent cert auth: unknown machine %s", conn.User())
+		return nil, fmt.Errorf("authentication failed")
+	}
+	// Names are reused, so the principal alone does not say which machine the
+	// certificate was issued to: a deleted machine's certificate must not
+	// open its replacement.
+	issued, err := s.store.GetSSHCertificateBySerial(context.Background(), strconv.FormatUint(cert.Serial, 10))
+	if err != nil {
+		s.logger.Warn("Agent cert auth: no record of the certificate presented for %s: %v", machine.Name, err)
+		return nil, fmt.Errorf("authentication failed")
+	}
+	if issued.SubjectID != machine.ID || issued.RevokedAt != nil {
+		s.logger.Warn("Agent cert auth: certificate %s is not valid for the machine now named %s", issued.Serial, machine.Name)
 		return nil, fmt.Errorf("authentication failed")
 	}
 	if !machine.AgentAllowed() {

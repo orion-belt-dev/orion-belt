@@ -843,8 +843,9 @@ func (s *PostgresStore) SetMachineConnection(ctx context.Context, id string, con
 }
 
 // DeleteMachine deletes a machine and its dependent rows (permissions,
-// access requests, and sessions). Session recording files on disk are left for
-// the retention job / operator cleanup — the FK cascade is what unblocks UI delete.
+// access requests, and sessions), and revokes its agent's certificates.
+// Session recording files on disk are left for the retention job / operator
+// cleanup — the FK cascade is what unblocks UI delete.
 func (s *PostgresStore) DeleteMachine(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -862,6 +863,12 @@ func (s *PostgresStore) DeleteMachine(ctx context.Context, id string) error {
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE machine_id = $1`, id); err != nil {
 		return fmt.Errorf("failed to delete machine sessions: %w", err)
+	}
+
+	// The certificate records stay, as the history of what was issued.
+	if _, err := tx.ExecContext(ctx, `UPDATE ssh_certificates SET revoked_at = NOW(), revoke_reason = 'machine deleted'
+		WHERE subject_id = $1 AND cert_type = $2 AND revoked_at IS NULL`, id, common.CATypeHost); err != nil {
+		return fmt.Errorf("failed to revoke machine certificates: %w", err)
 	}
 
 	result, err := tx.ExecContext(ctx, `DELETE FROM machines WHERE id = $1`, id)
