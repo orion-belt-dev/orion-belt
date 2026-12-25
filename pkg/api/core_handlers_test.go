@@ -670,14 +670,18 @@ func TestAuthentication_Methods(t *testing.T) {
 	}
 	e.expect(e.do("GET", "/api/v1/auth/me", "", nil, "X-Session-Token", token), 200)
 	e.expect(e.do("GET", "/api/v1/auth/me", "", nil, "Cookie", "session_token="+token), 200)
-	e.expect(e.do("GET", "/api/v1/auth/me?token="+token, "", nil), 200)
+	// Only a WebSocket upgrade may carry a credential in the URL.
+	upgrade := []string{"Connection", "Upgrade", "Upgrade", "websocket"}
+	e.expect(e.do("GET", "/api/v1/auth/me?token="+token, "", nil), 401)
+	e.expect(e.do("GET", "/api/v1/auth/me?token="+token, "", nil, upgrade...), 200)
 
 	jwt, _, err := e.srv.jwt.Issue(e.alice.ID, "alice", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.expect(e.do("GET", "/api/v1/auth/me", "", nil, "Authorization", "Bearer "+jwt), 200)
-	e.expect(e.do("GET", "/api/v1/auth/me?access_token="+jwt, "", nil), 200)
+	e.expect(e.do("GET", "/api/v1/auth/me?access_token="+jwt, "", nil), 401)
+	e.expect(e.do("GET", "/api/v1/auth/me?access_token="+jwt, "", nil, upgrade...), 200)
 	e.expect(e.do("GET", "/api/v1/auth/me", "", nil, "Authorization", "Bearer forged.token.here"), 401)
 
 	ghostJWT, _, _ := e.srv.jwt.Issue("ghost", "ghost", false)

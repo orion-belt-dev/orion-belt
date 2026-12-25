@@ -1765,8 +1765,8 @@ paths:
         Upgrades to a WebSocket that streams raw PTY output for an **active**
         session recorded on this gateway node. Browsers authenticate with the
         `session_token` cookie. Clients that can send neither it nor a header
-        may use `?token=` (session) or `?access_token=` (JWT), which proxies
-        may log (same as terminal WS). Privileged roles or the
+        may use `?token=` (session) or `?access_token=` (JWT) on the upgrade
+        request, which proxies may log (same as terminal WS). Privileged roles or the
         session owner may watch; connection is read-only.
       parameters:
         - $ref: "#/components/parameters/ID"

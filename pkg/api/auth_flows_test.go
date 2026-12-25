@@ -199,8 +199,8 @@ func TestLogout(t *testing.T) {
 	e.expect(e.do("POST", "/api/v1/logout", "", nil, "Cookie", "session_token="+tok), 200)
 	e.expect(e.do("GET", "/api/v1/auth/me", "", nil, "Cookie", "session_token="+tok), 401)
 
-	// Authenticated through ?token= only: there is no header or cookie to end.
-	e.expect(e.do("POST", "/api/v1/logout?token="+newToken(), "", nil), 400)
+	// Authenticated by API key: there is no session to end.
+	e.expect(e.do("POST", "/api/v1/logout", e.aliceKey, nil), 400)
 }
 
 // --- MFA ------------------------------------------------------------------------------

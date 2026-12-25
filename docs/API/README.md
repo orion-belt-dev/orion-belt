@@ -29,11 +29,12 @@ npx swagger-ui-watcher docs/openapi/openapi.yaml
 | Mechanism | Header / cookie / query |
 |-----------|-------------------------|
 | API key | `X-API-Key: <key>` |
-| Session | `X-Session-Token` or cookie `session_token` or `?token=` |
+| Session | `X-Session-Token` or cookie `session_token` ; `?token=` on WebSocket upgrades only |
 | JWT | `Authorization: Bearer <jwt>` |
 
-Prefer the headers or the cookie. A `?token=` in a URL ends up in proxy and
-access logs; it is there for WebSocket clients that can send neither.
+Prefer the headers or the cookie. A token in a URL ends up in proxy and access
+logs, so `?token=` and `?access_token=` are accepted only on a WebSocket
+upgrade, for clients that can send neither.
 
 Admin routes under `/api/v1/admin/*` require role **admin** or **operator**.
 
