@@ -383,7 +383,15 @@ func (a *Agent) handleSession(newChannel gossh.NewChannel) {
 
 			// Server control commands (orion:*) — do not execute as shell.
 			// They run while draining: that is how a drain is ended.
-			if strings.HasPrefix(execCommand, "orion:") {
+			if common.IsAgentControlCommand(execCommand) {
+				// The gateway sends its own with no user, and always names
+				// the user of a forwarded session.
+				if payload.User != "" {
+					a.logger.Warn("Refusing control command from a session of %q", payload.User)
+					req.Reply(false, nil)
+					channel.Close()
+					return
+				}
 				req.Reply(true, nil)
 				go gossh.DiscardRequests(requests)
 				a.handleControlCommand(ctx, channel, execCommand)
@@ -970,7 +978,7 @@ func (a *Agent) handleControlCommand(ctx context.Context, channel gossh.Channel,
 	var result map[string]interface{}
 	exitStatus := 0
 	// Record only the matched verb constant — never the raw string. Dispatch
-	// is HasPrefix("orion:"), so unvalidated input can carry arbitrary
+	// goes by the orion: prefix, so unvalidated input can carry arbitrary
 	// attacker-controlled content of unbounded length into the collector.
 	var controlVerb string
 

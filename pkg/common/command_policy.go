@@ -243,6 +243,17 @@ func CheckCommandRules(ctx context.Context, store CommandRuleLister, m *Machine,
 	return CheckCommand(rules, m, command, interactive)
 }
 
+// AgentControlPrefix starts the commands the gateway sends agents to manage
+// them (orion:status, orion:update, ...). They are not shell commands, and no
+// user session may carry one.
+const AgentControlPrefix = "orion:"
+
+// IsAgentControlCommand reports whether a command is, or could be read as, an
+// agent control command.
+func IsAgentControlCommand(command string) bool {
+	return strings.HasPrefix(strings.TrimSpace(command), AgentControlPrefix)
+}
+
 // NewCommandDeniedAudit is the audit entry for a refused command. source is
 // "ssh" for the gateway and "web" for the console.
 func NewCommandDeniedAudit(userID string, m *Machine, remoteUser, command, source, ip string, d CommandDecision) *AuditLog {

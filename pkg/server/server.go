@@ -890,6 +890,10 @@ func (s *Server) proxyToMachine(clientChannel ssh.Channel, commandLine, userID, 
 func parseExecTarget(commandLine string) (remoteUser, machineName, remoteCommand string) {
 	target, remoteCommand, _ := strings.Cut(commandLine, " ")
 	if user, machine, ok := strings.Cut(target, "@"); ok {
+		// Never empty: agents take an exec without a user as the gateway's own.
+		if user == "" {
+			user = "root"
+		}
 		return user, machine, remoteCommand
 	}
 	return "root", target, remoteCommand
@@ -956,7 +960,11 @@ func (s *Server) proxyToTarget(clientChannel ssh.Channel, remoteUser, machineNam
 
 	// Command rules are checked before a session or agent channel exists,
 	// so a refused command never reaches the machine.
-	if d := common.CheckCommandRules(authCtx, s.store, machine, remoteCommand, remoteCommand == ""); !d.Allowed {
+	d := common.CommandDecision{Reason: "orion:* commands manage the agent; an admin or operator sends them with oadmin agents"}
+	if !common.IsAgentControlCommand(remoteCommand) {
+		d = common.CheckCommandRules(authCtx, s.store, machine, remoteCommand, remoteCommand == "")
+	}
+	if !d.Allowed {
 		s.logger.Warn("Command refused for %s on %s@%s: %s", username, remoteUser, machineName, d.Reason)
 		authSpan.SetStatus(codes.Error, "command refused")
 		authSpan.End()
