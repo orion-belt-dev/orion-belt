@@ -27,6 +27,8 @@ const SSO_ERRORS: Record<string, string> = {
   invalid_response: "The identity provider's answer could not be verified. Ask an admin to check the SSO settings.",
   no_account:
     "Your identity provider account has no Orion Belt user, and this server does not create one for it. Ask an admin for access.",
+  identity_mismatch:
+    "This Orion Belt user is linked to a different identity provider account. Ask an admin to unlink it if your account was replaced.",
   mfa_required: "Sign in to your identity provider with a second factor, then try again.",
   busy: "Too many sign-ins are in progress. Try again in a minute.",
 };

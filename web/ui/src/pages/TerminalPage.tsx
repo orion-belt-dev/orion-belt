@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { api, getJwt, getSessionToken } from "../lib/api";
+import { api, getSessionToken, openSocket } from "../lib/api";
 import type { AccessExplanation, Machine } from "../lib/types";
 import { useToast } from "../components/Toast";
 
@@ -111,9 +111,7 @@ export function TerminalPage() {
       toast("Select a machine", "err");
       return;
     }
-    const session = getSessionToken();
-    const jwt = getJwt();
-    if (!session && !jwt) {
+    if (!getSessionToken()) {
       toast("Not signed in — refresh and log in again", "err");
       return;
     }
@@ -124,14 +122,8 @@ export function TerminalPage() {
       return;
     }
 
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const q = new URLSearchParams({ machine, user });
-    // Prefer session ?token=; JWT as ?access_token= (middleware validates JWT properly).
-    if (session) q.set("token", session);
-    if (jwt) q.set("access_token", jwt);
     setStatus("connecting…");
-    const ws = new WebSocket(`${proto}://${location.host}/api/v1/terminal/ws?${q}`);
-    ws.binaryType = "arraybuffer";
+    const ws = openSocket(`/terminal/ws?${new URLSearchParams({ machine, user })}`);
     ws.addEventListener("open", () => {
       setConnected(true);
       setStatus("live");
