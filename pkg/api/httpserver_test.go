@@ -19,7 +19,7 @@ func TestSecurityHeaders(t *testing.T) {
 	want := map[string]string{
 		"X-Content-Type-Options":    "nosniff",
 		"X-Frame-Options":           "DENY",
-		"Content-Security-Policy":   "frame-ancestors 'none'",
+		"Content-Security-Policy":   contentSecurityPolicy,
 		"Referrer-Policy":           "strict-origin-when-cross-origin",
 		"Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 	}
@@ -118,4 +118,16 @@ func TestStartShutdown(t *testing.T) {
 	if err := e.srv.Start(addr); err != nil {
 		t.Errorf("Start after Shutdown = %v", err)
 	}
+}
+
+// The policy refuses inline scripts, so the console's page must have none.
+func TestConsoleHasNoInlineScripts(t *testing.T) {
+	e := newEnv(t, nil)
+	r := e.do("GET", "/ui/", "", nil)
+	e.expect(r, 200)
+	page := string(r.body)
+	if n := strings.Count(page, "<script"); n == 0 || n != strings.Count(page, "src=\"/ui/")-strings.Count(page, "<img") {
+		t.Errorf("console page has a script that is not a file of its own:\n%s", page)
+	}
+	e.expect(e.do("GET", "/ui/theme.js", "", nil), 200)
 }

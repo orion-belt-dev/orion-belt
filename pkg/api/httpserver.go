@@ -89,11 +89,13 @@ func bodyLimitMiddleware() gin.HandlerFunc {
 	}
 }
 
+const contentSecurityPolicy = "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
 // securityHeadersMiddleware sets the browser hardening headers on every
 // response (SECURITY.md). The console is never meant to be framed. HSTS is
 // sent only when the public URL is HTTPS, so a plain-HTTP lab keeps working.
-// The CSP carries frame-ancestors only: a script-src policy needs a review
-// of the console's inline code first.
+// Scripts come only from the gateway itself, never inline, so injected markup
+// cannot run code in the console.
 func securityHeadersMiddleware(publicURL string) gin.HandlerFunc {
 	hsts := false
 	if u, err := url.Parse(strings.TrimSpace(publicURL)); err == nil && u.Scheme == "https" {
@@ -103,7 +105,7 @@ func securityHeadersMiddleware(publicURL string) gin.HandlerFunc {
 		h := c.Writer.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
-		h.Set("Content-Security-Policy", "frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
 		if hsts {
