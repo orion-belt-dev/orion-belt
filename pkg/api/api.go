@@ -573,7 +573,7 @@ func (s *APIServer) registerAgent(c *gin.Context) {
 	}
 
 	// Legacy: synthetic agent user + machine
-	agentUser := common.NewUser(req.Name, fmt.Sprintf("%s@agent.orion-belt", req.Name), req.PublicKey, false)
+	agentUser := common.NewUser(req.Name, common.AgentUserEmail(req.Name), req.PublicKey, false)
 	if err := s.store.CreateUser(ctx, agentUser); err != nil {
 		s.logger.Error("Failed to create agent user: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to register agent"})
@@ -1425,7 +1425,16 @@ func (s *APIServer) deleteMachine(c *gin.Context) {
 		_ = s.agentCommander.DisconnectAgent(id)
 	}
 
-	agentUserID := machine.AgentID
+	// Remove the machine's own synthetic agent account along with it, but
+	// never a human account: agent_id is a settable field, so deleting
+	// whatever it names would let one machine delete turn into the deletion
+	// of any user, including an admin that deleteUser itself would refuse.
+	var agentUserID string
+	if machine.AgentID != "" {
+		if u, err := s.store.GetUser(ctx, machine.AgentID); err == nil && common.IsSyntheticAgentUser(u) {
+			agentUserID = u.ID
+		}
+	}
 
 	if err := s.store.DeleteMachine(ctx, id); err != nil {
 		s.fail(c, err)

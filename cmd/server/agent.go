@@ -139,7 +139,7 @@ func runAgentRegister(cmd *cobra.Command, args []string) {
 	}
 
 	// Legacy: synthetic agent user + machine
-	agentUser := common.NewUser(agentName, fmt.Sprintf("%s@agent.orion-belt", agentName), agentKey, false)
+	agentUser := common.NewUser(agentName, common.AgentUserEmail(agentName), agentKey, false)
 	if err := store.CreateUser(ctx, agentUser); err != nil {
 		logger.Fatal("Failed to create agent user: %v", err)
 	}
@@ -243,9 +243,13 @@ func runAgentDelete(cmd *cobra.Command, args []string) {
 	}
 	auditLocal(ctx, store, "", "machine.delete", "machine:"+machine.ID, map[string]interface{}{"name": machine.Name})
 
+	// Only the machine's own synthetic agent account is removed with it,
+	// never a human account its agent_id may have been pointed at.
 	if machine.AgentID != "" {
-		if err := store.DeleteUser(ctx, machine.AgentID); err != nil {
-			logger.Warn("Failed to delete agent user: %v", err)
+		if u, err := store.GetUser(ctx, machine.AgentID); err == nil && common.IsSyntheticAgentUser(u) {
+			if err := store.DeleteUser(ctx, machine.AgentID); err != nil {
+				logger.Warn("Failed to delete agent user: %v", err)
+			}
 		}
 	}
 

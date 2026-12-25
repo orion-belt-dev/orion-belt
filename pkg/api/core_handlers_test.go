@@ -153,7 +153,7 @@ func TestMachines_CRUD(t *testing.T) {
 func TestMachines_HardDeleteKeepsRecordingsAndAuditsSessions(t *testing.T) {
 	e := newEnv(t, nil)
 	ctx := context.Background()
-	agentUser := common.NewUser("web-01-agent", "a@x", testPubKey, false)
+	agentUser := common.NewUser("web-01-agent", common.AgentUserEmail("web-01-agent"), testPubKey, false)
 	_ = e.store.CreateUser(ctx, agentUser)
 	e.machine.AgentID = agentUser.ID
 	_ = e.store.UpdateMachine(ctx, e.machine)
