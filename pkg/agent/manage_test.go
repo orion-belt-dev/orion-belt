@@ -18,8 +18,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ProtonMail/go-crypto/openpgp"
+	"github.com/ProtonMail/go-crypto/openpgp/armor"
 	gossh "golang.org/x/crypto/ssh"
 
+	"github.com/orion-belt-dev/orion-belt/packaging/keys"
 	"github.com/orion-belt-dev/orion-belt/pkg/common"
 	"github.com/orion-belt-dev/orion-belt/pkg/kube"
 )
@@ -55,6 +58,7 @@ func TestReloadAppliesLiveSettings(t *testing.T) {
 	next.Agent.Tunnels = map[string]string{"rdp": "10.0.0.5:3389"}
 	off := false
 	next.Agent.RemoteUpdate = &off
+	next.Agent.AllowUnsignedUpdate = true
 	if err := common.SaveConfig(path, &next); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +69,7 @@ func TestReloadAppliesLiveSettings(t *testing.T) {
 		t.Fatalf("reload = %v", m)
 	}
 	applied := strings.Join(strs(m["applied"]), ",")
-	for _, want := range []string{"agent.tags", "agent.tunnels", "agent.remote_update"} {
+	for _, want := range []string{"agent.tags", "agent.tunnels", "agent.remote_update", "agent.allow_unsigned_update"} {
 		if !strings.Contains(applied, want) {
 			t.Errorf("applied = %s, missing %s", applied, want)
 		}
@@ -245,16 +249,47 @@ func fakeExecutable(t *testing.T) (exe string, restarted chan struct{}) {
 	return exe, restarted
 }
 
+// signingKey makes a throwaway release key and returns its armoured public half.
+func signingKey(t *testing.T) (*openpgp.Entity, string) {
+	t.Helper()
+	key, err := openpgp.NewEntity("Test Release", "", "release@example.com", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pub bytes.Buffer
+	w, err := armor.Encode(&pub, openpgp.PublicKeyType, nil)
+	if err == nil {
+		err = errors.Join(key.Serialize(w), w.Close())
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key, pub.String()
+}
+
+// serveUpdate publishes body at /agent, signed by a key the agent trusts.
 func serveUpdate(t *testing.T, body []byte) (url string, sum string) {
 	t.Helper()
+	key, pub := signingKey(t)
+	var sig bytes.Buffer
+	if err := openpgp.DetachSign(&sig, key, bytes.NewReader(body), nil); err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/missing" {
 			http.NotFound(w, r)
 			return
 		}
+		if r.URL.Path == "/agent.sig" {
+			_, _ = w.Write(sig.Bytes())
+			return
+		}
 		_, _ = w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
+	prevKey := releaseKey
+	releaseKey = func() string { return pub }
+	t.Cleanup(func() { releaseKey = prevKey })
 	prev := updateHTTPClient
 	updateHTTPClient = srv.Client()
 	updateHTTPClient.Timeout = 10 * time.Second
@@ -345,6 +380,74 @@ func TestUpdateFromReleaseArchive(t *testing.T) {
 	url, sum = serveUpdate(t, empty.Bytes())
 	if m, status := control(t, conn, "orion:update "+url+" "+sum); status != 1 || !strings.Contains(m["error"].(string), "no orion-belt-agent") {
 		t.Errorf("empty archive = %v", m)
+	}
+}
+
+// The checksum comes from whoever sends the command, so only the release key
+// decides what may replace the binary, unless the host's own config opts out.
+func TestUpdateNeedsReleaseSignature(t *testing.T) {
+	a, conn, _ := connected(t)
+	exe, restarted := fakeExecutable(t)
+	url, sum := serveUpdate(t, []byte("custom build"))
+
+	trusted := releaseKey
+	_, other := signingKey(t)
+	for name, key := range map[string]func() string{
+		"signed by another key": func() string { return other },
+		"no usable key":         func() string { return "garbage" },
+	} {
+		releaseKey = key
+		if m, status := control(t, conn, "orion:update "+url+" "+sum+" 0"); status != 1 || !strings.Contains(m["error"].(string), "release") {
+			t.Errorf("%s = %v", name, m)
+		}
+	}
+	releaseKey = trusted
+	// No signature is published next to this file.
+	if err := verifyRelease(context.Background(), strings.Replace(url, "/agent", "/missing", 1), nil); err == nil || !strings.Contains(err.Error(), "allow_unsigned_update") {
+		t.Errorf("missing signature = %v", err)
+	}
+	for _, bad := range []string{"https://127.0.0.1:1/agent", "https://bad host/agent"} {
+		if _, err := download(context.Background(), bad, 1); err == nil {
+			t.Errorf("download(%q) succeeded", bad)
+		}
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old binary" {
+		t.Fatal("an unsigned update touched the binary")
+	}
+
+	releaseKey = func() string { return other }
+	a.config.Agent.AllowUnsignedUpdate = true
+	if m, status := control(t, conn, "orion:update "+url+" "+sum+" 0"); status != 0 {
+		t.Fatalf("update with allow_unsigned_update = %v", m)
+	}
+	<-restarted
+}
+
+// The key built into the agent parses and is the published one.
+func TestBuiltInReleaseKey(t *testing.T) {
+	ring, err := openpgp.ReadArmoredKeyRing(strings.NewReader(releaseKey()))
+	if err != nil || len(ring) != 1 {
+		t.Fatalf("release key = %d keys, %v", len(ring), err)
+	}
+	if got := strings.ToUpper(hex.EncodeToString(ring[0].PrimaryKey.Fingerprint)); got != keys.ReleaseFingerprint() {
+		t.Errorf("fingerprint = %s, want %s", got, keys.ReleaseFingerprint())
+	}
+}
+
+// A forwarded session always names a user; the gateway's own commands never do.
+func TestControlCommandsAreRefusedInUserSessions(t *testing.T) {
+	a, conn, _ := connected(t)
+	for _, cmd := range []string{"orion:drain 0", " orion:drain 0"} {
+		res := session(t, conn, "", request{"exec", gossh.Marshal(&struct{ Command, User string }{cmd, "deploy"}), true, false})
+		if res.stdout != "" {
+			t.Errorf("%q answered %q", cmd, res.stdout)
+		}
+	}
+	if draining, _ := a.workStatus(); draining {
+		t.Error("a user session drained the agent")
+	}
+	if m, status := control(t, conn, "orion:drain 0"); status != 0 || m["draining"] != true {
+		t.Errorf("gateway drain = %v", m)
 	}
 }
 
