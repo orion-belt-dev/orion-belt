@@ -2,11 +2,81 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://orion-belt.dev/blog</id>
     <title>Orion Belt Blog</title>
-    <updated>2026-12-23T22:25:00.000Z</updated>
+    <updated>2026-12-25T12:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://orion-belt.dev/blog"/>
     <subtitle>Orion Belt Blog</subtitle>
     <icon>https://orion-belt.dev/favicon.ico</icon>
+    <entry>
+        <title type="html"><![CDATA[Orion Belt 1.8.2 — security release hardening agents, auth and releases]]></title>
+        <id>https://orion-belt.dev/blog/orion-belt-v1-8-2</id>
+        <link href="https://orion-belt.dev/blog/orion-belt-v1-8-2"/>
+        <updated>2026-12-25T12:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Orion Belt 1.8.2 closes an agent control-channel escape, agent reactivation and certificate issues, a machine-delete privilege escalation, and several lower-severity items. Releases through 1.8.1 are affected; upgrade the server and the agents.]]></summary>
+        <content type="html"><![CDATA[<p><strong>Orion Belt 1.8.2</strong> is a security release. If you run any release through
+1.8.1, upgrade the server and the agents.</p>
+<!-- -->
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-was-wrong">What was wrong<a href="https://orion-belt.dev/blog/orion-belt-v1-8-2#what-was-wrong" class="hash-link" aria-label="Direct link to What was wrong" title="Direct link to What was wrong" translate="no">​</a></h2>
+<p>The most serious issue let a restricted SSH user reach the agent's
+management commands. The agent treated any exec command starting with
+<code>orion:</code> as a control command, and the gateway forwarded a user's command
+to the agent unchanged. Because the agent runs as root and <code>orion:update</code>
+checked only a caller-supplied hash, a user with exec access to a machine
+could install and run an arbitrary binary as root.</p>
+<p>Two further issues affected agents: a revoked, paused or archived agent
+re-enabled itself when it reconnected, and deleting a machine left its SSH
+CA host certificate valid, so a machine re-registered under the same name
+could be impersonated by the old key.</p>
+<p>We also found, while hardening the above, that deleting a machine removed
+whatever account its <code>agent_id</code> field named. An operator could point it at
+an admin and delete that admin, past the admin-only guard on user deletion.</p>
+<p>Alongside these were lower-severity items: an installer that fell back to
+unsigned checksums, a setup-status endpoint readable by any signed-in user,
+single sign-on matching on a mutable username claim, reusable ChatOps
+approve/deny links that acted on a GET, SSH sessions that could proceed
+unrecorded, and session tokens passed in WebSocket URLs.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-changed">What changed<a href="https://orion-belt.dev/blog/orion-belt-v1-8-2#what-changed" class="hash-link" aria-label="Direct link to What changed" title="Direct link to What changed" translate="no">​</a></h2>
+<ul>
+<li class="">Agent management runs only on the gateway's own channel. Both the gateway
+and the agent reject an <code>orion:</code> command on a user session, and
+<code>orion:update</code> requires a signature from the pinned release key. Remote
+update stays off unless you enable it.</li>
+<li class="">A machine's admin state (active, paused, revoked, archived) is separate
+from its live connectivity. An agent is refused unless its machine is
+active, and a reconnect no longer re-enables a machine.</li>
+<li class="">Deleting a machine revokes its host certificate, and agent certificate
+authentication is bound to the machine identity rather than its name.</li>
+<li class="">Deleting a machine removes only the machine's own agent account, never a
+person's account.</li>
+<li class="">The installer pins the signing key and fails closed. <code>GET /setup/status</code>
+is limited to admins and operators. Single sign-on binds the provider's
+subject. ChatOps approve/deny confirm and act once over POST. SSH sessions
+fail closed when recording is required and cannot start. WebSockets
+authenticate with the session cookie.</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-to-do">What to do<a href="https://orion-belt.dev/blog/orion-belt-v1-8-2#what-to-do" class="hash-link" aria-label="Direct link to What to do" title="Direct link to What to do" translate="no">​</a></h2>
+<ol>
+<li class="">Upgrade the server and the agents to 1.8.2. The admin state is an
+additive database column; no manual migration is needed.</li>
+<li class="">Regenerate any install scripts or manifests created earlier.</li>
+<li class="">Review <code>agent.command</code> and <code>machine.delete</code> audit entries for unexpected
+<code>orion:</code> commands or machine deletions.</li>
+</ol>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="credit">Credit<a href="https://orion-belt.dev/blog/orion-belt-v1-8-2#credit" class="hash-link" aria-label="Direct link to Credit" title="Direct link to Credit" translate="no">​</a></h2>
+<p>Ugur Celik (<a href="https://github.com/ucsurf" target="_blank" rel="noopener noreferrer" class="">ucsurf</a>, <a href="https://uc.surf/" target="_blank" rel="noopener noreferrer" class="">uc.surf</a>)
+reported the agent, certificate, installer, sign-on, ChatOps, recording and
+WebSocket issues to us privately. Thank you. The machine-delete issue was
+found internally. To report a security problem, see the
+<a href="https://github.com/orion-belt-dev/orion-belt/blob/master/SECURITY.md" target="_blank" rel="noopener noreferrer" class="">security policy</a>.</p>
+<p>The <a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.8.2" target="_blank" rel="noopener noreferrer" class="">release notes</a>
+have the full list and the steps to verify the downloads.</p>]]></content>
+        <author>
+            <name>Orion Belt</name>
+            <uri>https://orion-belt.dev</uri>
+        </author>
+        <category label="Security" term="Security"/>
+        <category label="Self-hosted" term="Self-hosted"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Orion Belt 1.8.1 — security fix for agent install scripts]]></title>
         <id>https://orion-belt.dev/blog/orion-belt-v1-8-1</id>
@@ -1392,94 +1462,5 @@ encrypted files or session rows behind.</li>
         <category label="PAM" term="PAM"/>
         <category label="Ops" term="Ops"/>
         <category label="Observability" term="Observability"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[How to audit SSH access on Linux — what sshd, auditd, tlog and a gateway each record]]></title>
-        <id>https://orion-belt.dev/blog/how-to-audit-ssh-access-linux</id>
-        <link href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux"/>
-        <updated>2026-07-29T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[A practical comparison of the ways to audit SSH sessions on Linux — sshd logs, auditd, pam_tty_audit, tlog, script and an SSH gateway — with what each one captures, what it misses, and how to combine them.]]></summary>
-        <content type="html"><![CDATA[<p><strong>To audit SSH access on Linux you need three things: who logged in, what
-they did, and proof that the record wasn't changed by the person being
-audited.</strong> No single host tool gives you all three. This guide compares the
-common options and shows where a gateway like Orion Belt fits.</p>
-<!-- -->
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-short-answer">The short answer<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#the-short-answer" class="hash-link" aria-label="Direct link to The short answer" title="Direct link to The short answer" translate="no">​</a></h2>
-<table><thead><tr><th>Tool</th><th style="text-align:center">Who logged in</th><th style="text-align:center">What they typed</th><th style="text-align:center">What they saw</th><th style="text-align:center">Survives root on the host</th></tr></thead><tbody><tr><td><code>sshd</code> logs (<code>LogLevel VERBOSE</code>)</td><td style="text-align:center">Yes, with key fingerprint</td><td style="text-align:center">No</td><td style="text-align:center">No</td><td style="text-align:center">No</td></tr><tr><td><code>auditd</code> (execve rules)</td><td style="text-align:center">Yes (auid)</td><td style="text-align:center">Commands run, not keystrokes</td><td style="text-align:center">No</td><td style="text-align:center">Only if shipped off-host at once</td></tr><tr><td><code>pam_tty_audit</code></td><td style="text-align:center">Yes</td><td style="text-align:center">Keystrokes</td><td style="text-align:center">No</td><td style="text-align:center">Only if shipped off-host at once</td></tr><tr><td><code>tlog</code></td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:center">Only if shipped off-host at once</td></tr><tr><td><code>script</code> / shell history</td><td style="text-align:center">Self-reported</td><td style="text-align:center">Partly</td><td style="text-align:center"><code>script</code> only</td><td style="text-align:center">No</td></tr><tr><td>SSH gateway recording</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:center"><strong>Yes</strong>: recorded before the host</td></tr></tbody></table>
-<p>The last column is the one auditors care about. Anything recorded on the
-target can be edited by whoever has root on the target, and the people you
-most need to audit usually do.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sshd-logs-the-baseline">sshd logs: the baseline<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#sshd-logs-the-baseline" class="hash-link" aria-label="Direct link to sshd logs: the baseline" title="Direct link to sshd logs: the baseline" translate="no">​</a></h2>
-<p>Set <code>LogLevel VERBOSE</code> in <code>/etc/ssh/sshd_config</code>. sshd then logs the
-fingerprint of the key used for each login, not only the username, so you
-can tell which of a shared account's keys was used
-(<a href="https://man.openbsd.org/sshd_config#LogLevel" target="_blank" rel="noopener noreferrer" class="">sshd_config(5)</a>).</p>
-<p>It tells you nothing about what happened after login.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="auditd-commands-not-sessions">auditd: commands, not sessions<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#auditd-commands-not-sessions" class="hash-link" aria-label="Direct link to auditd: commands, not sessions" title="Direct link to auditd: commands, not sessions" translate="no">​</a></h2>
-<p>The Linux audit framework can log every <code>execve</code> call with the login UID
-(<code>auid</code>), which survives <code>sudo</code>:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token parameter variable" style="color:#36acaa">-a</span><span class="token plain"> always,exit </span><span class="token parameter variable" style="color:#36acaa">-F</span><span class="token plain"> </span><span class="token assign-left variable" style="color:#36acaa">arch</span><span class="token operator" style="color:#393A34">=</span><span class="token plain">b64 </span><span class="token parameter variable" style="color:#36acaa">-S</span><span class="token plain"> execve </span><span class="token parameter variable" style="color:#36acaa">-F</span><span class="token plain"> auid</span><span class="token operator" style="color:#393A34">&gt;=</span><span class="token number" style="color:#36acaa">1000</span><span class="token plain"> </span><span class="token parameter variable" style="color:#36acaa">-F</span><span class="token plain"> auid</span><span class="token operator" style="color:#393A34">!=</span><span class="token plain">unset </span><span class="token parameter variable" style="color:#36acaa">-k</span><span class="token plain"> user-commands</span><br></div></code></pre></div></div>
-<p>You get a reliable list of programs run and their arguments. You do not get
-keystrokes inside interactive programs (<code>vim</code>, <code>psql</code>, <code>mysql</code>) or anything
-the user saw on screen. Volume is high; plan for log shipping.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pam_tty_audit-keystrokes">pam_tty_audit: keystrokes<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#pam_tty_audit-keystrokes" class="hash-link" aria-label="Direct link to pam_tty_audit: keystrokes" title="Direct link to pam_tty_audit: keystrokes" translate="no">​</a></h2>
-<p><code>pam_tty_audit</code> records TTY input into the audit log
-(<a href="https://man7.org/linux/man-pages/man8/pam_tty_audit.8.html" target="_blank" rel="noopener noreferrer" class="">pam_tty_audit(8)</a>).
-It catches keystrokes in interactive programs. By default it skips input
-typed with echo off, such as passwords; the <code>log_passwd</code> option records that
-too. Output is not recorded, so a reviewer sees what was typed but not what the system
-answered.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="tlog-full-terminal-recording-on-the-host">tlog: full terminal recording on the host<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#tlog-full-terminal-recording-on-the-host" class="hash-link" aria-label="Direct link to tlog: full terminal recording on the host" title="Direct link to tlog: full terminal recording on the host" translate="no">​</a></h2>
-<p><a href="https://github.com/Scribery/tlog" target="_blank" rel="noopener noreferrer" class="">tlog</a> records terminal input and output
-as JSON and can replay it. It's the most complete host-side option and is
-packaged on RHEL and Fedora. Like everything on this list so far, it runs on
-the target, under the target's root.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="script-and-shell-history-not-evidence">script and shell history: not evidence<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#script-and-shell-history-not-evidence" class="hash-link" aria-label="Direct link to script and shell history: not evidence" title="Direct link to script and shell history: not evidence" translate="no">​</a></h2>
-<p><code>script</code> and <code>~/.bash_history</code> are useful for the user. They are written by
-the user, can be turned off by the user, and prove nothing.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="recording-at-the-gateway">Recording at the gateway<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#recording-at-the-gateway" class="hash-link" aria-label="Direct link to Recording at the gateway" title="Direct link to Recording at the gateway" translate="no">​</a></h2>
-<p>An SSH gateway sits between the user and the host and records the session
-stream as it passes through. The target never holds the recording, so root on
-the target can't alter it.</p>
-<p>In Orion Belt the gateway records every SSH session, optionally compressed
-and encrypted at rest with a retention period. Admins can
-<a class="" href="https://orion-belt.dev/blog/live-session-watch">watch a session live</a> and replay it in the
-console. Each session is tied to the user's identity at the gateway, not to
-the shared Unix account on the host, and to the approval that allowed it if
-access was <a class="" href="https://orion-belt.dev/blog/jit-access-approvals">requested just in time</a>.</p>
-<p>Targets also don't need an inbound SSH port: the
-<a class="" href="https://orion-belt.dev/blog/why-reverse-ssh-agents">agent dials out</a> to the gateway.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-layered-setup-that-holds-up">A layered setup that holds up<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#a-layered-setup-that-holds-up" class="hash-link" aria-label="Direct link to A layered setup that holds up" title="Direct link to A layered setup that holds up" translate="no">​</a></h2>
-<ol>
-<li class=""><strong>Gateway recording</strong> for every interactive session: the tamper-resistant
-record of who did what.</li>
-<li class=""><strong>auditd</strong> on hosts, shipped off-host, for commands run by services,
-cron jobs and anything that didn't come through the gateway.</li>
-<li class=""><strong>sshd <code>LogLevel VERBOSE</code></strong>, to spot direct logins that bypassed the
-gateway. Once the gateway is in place, there shouldn't be any.</li>
-</ol>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="faq">FAQ<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#faq" class="hash-link" aria-label="Direct link to FAQ" title="Direct link to FAQ" translate="no">​</a></h2>
-<p><strong>Can I record SSH sessions without installing anything on the server?</strong>
-Yes, at a gateway. Host-side tools (tlog, pam_tty_audit) need packages and
-configuration on every server.</p>
-<p><strong>Does auditd record what a user typed in vim or psql?</strong>
-No. auditd records the programs started (<code>execve</code>). Keystrokes need
-<code>pam_tty_audit</code> or full session recording.</p>
-<p><strong>Where should SSH audit logs be stored?</strong>
-Off the host, as soon as they're written, somewhere the audited users can't
-write to. A gateway does this by design.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
-<ul>
-<li class=""><a class="" href="https://orion-belt.dev/blog/session-recording-is-hard">Why session recording is hard</a></li>
-<li class=""><a class="" href="https://orion-belt.dev/blog/bastion-vs-pam">SSH bastion vs PAM</a></li>
-<li class=""><a class="" href="https://orion-belt.dev/docs/quickstart/try-in-10-minutes">Try Orion Belt in 10 minutes</a></li>
-</ul>]]></content>
-        <author>
-            <name>Orion Belt</name>
-            <uri>https://orion-belt.dev</uri>
-        </author>
-        <category label="SSH" term="SSH"/>
-        <category label="Security" term="Security"/>
-        <category label="Linux" term="Linux"/>
     </entry>
 </feed>
