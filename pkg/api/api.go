@@ -305,7 +305,7 @@ func (s *APIServer) setupRoutes(metricsEnabled bool) {
 		protected.PUT("/notifications/prefs", s.putNotificationPrefs)
 
 		// First-run / operator setup checklist
-		protected.GET("/setup/status", s.setupStatus)
+		protected.GET("/setup/status", s.adminMiddleware(), s.setupStatus)
 
 		// Browser session bootstrap (see `osh login`)
 		protected.POST("/auth/browser-bootstrap", s.issueBrowserBootstrap)

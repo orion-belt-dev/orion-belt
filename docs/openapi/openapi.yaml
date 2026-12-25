@@ -2019,6 +2019,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SetupStatus"
+        "403":
+          description: Requires the admin or operator role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/admin/agents/connected:
     get:
