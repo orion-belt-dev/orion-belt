@@ -65,6 +65,19 @@ python3 -m http.server --bind 127.0.0.1 --directory "$WORK/release" "$DIST_PORT"
 pids+=($!)
 sleep 1
 
+# install.sh pins the release keys; the copy under test pins the ones that
+# signed this snapshot.
+{
+  echo "RELEASE_FPR=$(gpg --with-colons --fingerprint "$ORION_GPG_KEY" | awk -F: '/^fpr/ {print $10; exit}')"
+  printf "release_key() {\n\tcat <<'RELEASE_KEY'\n%s\nRELEASE_KEY\n}\n" "$(gpg --armor --export "$ORION_GPG_KEY")"
+  printf "apk_key() {\n\tcat <<'APK_KEY'\n%s\nAPK_KEY\n}\n" "$(openssl rsa -in "$ORION_APK_PRIVKEY" -pubout 2>/dev/null)"
+} >"$WORK/release-keys"
+awk -v keys="$WORK/release-keys" '
+  /^# END release-keys$/ { skip = 0 }
+  !skip { print }
+  /^# BEGIN release-keys$/ { skip = 1; while ((getline line < keys) > 0) print line }
+' "$ROOT/scripts/install.sh" >"$WORK/install.sh"
+
 SITE="http://127.0.0.1:$SITE_PORT"
 REL="http://127.0.0.1:$DIST_PORT"
 
@@ -72,7 +85,7 @@ REL="http://127.0.0.1:$DIST_PORT"
 TRACE=""
 [[ "${ORION_SMOKE_TRACE:-}" == 1 ]] && TRACE=x
 run() { # run IMAGE SCRIPT
-  "$RUNTIME" run --rm --network host -v "$ROOT/scripts/install.sh:/install.sh:ro" \
+  "$RUNTIME" run --rm --network host -v "$WORK/install.sh:/install.sh:ro" \
     -e ORION_PKGS_URL="$SITE" -e ORION_RELEASE_URL="$REL" "$1" sh "-eu${TRACE}c" "$2"
 }
 

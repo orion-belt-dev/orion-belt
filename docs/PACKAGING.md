@@ -23,8 +23,11 @@ On Linux, `install.sh` adds the repository for the system's package manager
 with the system's. Without a matching repository it installs the release
 package, or the release archive under `/usr/local` (`--method binary`). On
 macOS, the BSDs, illumos and Solaris it installs the clients. Every download is
-checked against the release's `checksums.txt`, whose GPG signature is checked
-when `gpg` is installed. `--help` lists the options (`--version`, `--method`,
+checked against the release's `checksums.txt`, which must be signed by the
+release key pinned in the script. The repositories are set up with the pinned
+keys too. If `gpg` is missing, the script installs it with the system's package
+manager or Homebrew, and stops if it cannot. `--allow-unsigned` skips these
+checks, for a mirror of your own builds. `--help` lists the options (`--version`, `--method`,
 `--prefix`, `--uninstall`).
 
 The repositories by hand:

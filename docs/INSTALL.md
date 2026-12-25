@@ -327,6 +327,7 @@ sudo pacman -Sy orion-belt-tools
 ```bash
 curl -fsSL https://pkgs.orion-belt.dev/install.sh | sh
 # installs osh, ocp, oadmin under /usr/local by default (--prefix to change)
+# needs gpg to verify the release (macOS: brew install gnupg)
 ```
 
 </details>
