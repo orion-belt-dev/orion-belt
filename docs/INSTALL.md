@@ -362,7 +362,7 @@ More: [CLIENT-CLI.md](CLIENT-CLI.md), [openssh-clients.md](openssh-clients.md).
 ```bash
 git clone https://github.com/orion-belt-dev/orion-belt.git
 cd orion-belt
-make build   # Go 1.27.3+ (see go.mod)
+make build   # Go 1.27.5+ (see go.mod)
 ```
 
 Local packages: `make packages` → install from `dist/` ([PACKAGING.md](PACKAGING.md)).

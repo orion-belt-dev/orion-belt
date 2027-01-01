@@ -11,7 +11,7 @@ import (
 
 // Same pin as scripts/cve-check.sh. A govulncheck built by an older compiler
 // cannot load a module that requires this toolchain.
-const govulncheckVersion = "v1.9.0"
+const govulncheckVersion = "v1.11.0"
 
 // TestZeroCVEs runs govulncheck against the module. Intended for CI / make cve.
 func TestZeroCVEs(t *testing.T) {
