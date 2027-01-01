@@ -136,8 +136,8 @@ jobs:
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-latest') || fromJSON(vars.GH_RUNS_ON || '"ubuntu-latest"') }}
     strategy:
       matrix:
-        # Oldest supported (requires-python) and newest.
-        python: ['3.11', '3.15']
+        # Oldest supported (requires-python) and the two newest.
+        python: ['3.11', '3.14', '3.15']
     defaults:
       run:
         working-directory: sdk/python
