@@ -2,11 +2,407 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://orion-belt.dev/blog</id>
     <title>Orion Belt Blog</title>
-    <updated>2027-01-01T12:00:00.000Z</updated>
+    <updated>2027-01-01T19:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://orion-belt.dev/blog"/>
     <subtitle>Orion Belt Blog</subtitle>
     <icon>https://orion-belt.dev/favicon.ico</icon>
+    <entry>
+        <title type="html"><![CDATA[Happy New Year — Orion Belt in 2026 and the roadmap for 2027]]></title>
+        <id>https://orion-belt.dev/blog/roadmap-2027</id>
+        <link href="https://orion-belt.dev/blog/roadmap-2027"/>
+        <updated>2027-01-01T19:00:00.000Z</updated>
+        <summary type="html"><![CDATA[What Orion Belt shipped in 2026, from the first tag to 1.8, what the security reports taught us, and what is open for 2027 — SAML and LDAP, a secrets vault, a database gateway, high availability, RDP recording and OPA policies.]]></summary>
+        <content type="html"><![CDATA[<p>Happy New Year. The first Orion Belt release, v0.1.0, was tagged on 3 January
+2026. Twenty-three more followed before the year ended. This post looks back
+at what they added and sets out what we plan to work on in 2027.</p>
+<!-- -->
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-2026-added">What 2026 added<a href="https://orion-belt.dev/blog/roadmap-2027#what-2026-added" class="hash-link" aria-label="Direct link to What 2026 added" title="Direct link to What 2026 added" translate="no">​</a></h2>
+<p><strong>A stable core.</strong> <a class="" href="https://orion-belt.dev/blog/welcome-orion-belt-v1">1.0</a> came out on 14 July with
+SSH through agents that dial out, session recording and live watch, access
+requests with expiry, MFA and an optional SSH certificate authority. The
+<code>/api/v1</code> compatibility promise dates from that release.</p>
+<p><strong>More than SSH.</strong> <a class="" href="https://orion-belt.dev/blog/orion-belt-v1-4">1.4</a> put RDP and VNC through the
+same agents, and turned Kubernetes access into RoleBindings that are deleted
+when the grant ends. The same release brought SOC 2, ISO 27001 and PCI DSS
+reports.</p>
+<p><strong>An open source license.</strong> With <a class="" href="https://orion-belt.dev/blog/orion-belt-v1-5">1.5</a> we
+<a class="" href="https://orion-belt.dev/blog/orion-belt-agpl">moved to the AGPL v3.0</a> from Apache 2.0 with the
+Commons Clause. Release files have carried
+<a class="" href="https://orion-belt.dev/blog/verifiable-releases">SLSA provenance</a> since then, and there are SDKs
+for Python, TypeScript and Go.</p>
+<p><strong>Identity providers.</strong> <a class="" href="https://orion-belt.dev/blog/orion-belt-v1-7">1.7</a> added OpenID Connect
+sign-in for the console, along with change tickets and SIEM forwarding.
+<a class="" href="https://orion-belt.dev/blog/orion-belt-v1-8">1.8</a> followed with account creation, group mappings,
+access roles and command rules.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-security-reports-taught-us">What the security reports taught us<a href="https://orion-belt.dev/blog/roadmap-2027#what-the-security-reports-taught-us" class="hash-link" aria-label="Direct link to What the security reports taught us" title="Direct link to What the security reports taught us" translate="no">​</a></h2>
+<p>The year ended with two security releases, <a class="" href="https://orion-belt.dev/blog/orion-belt-v1-8-1">1.8.1</a>
+and <a class="" href="https://orion-belt.dev/blog/orion-belt-v1-8-2">1.8.2</a>. Most of those problems were reported
+privately by Ugur Celik, and we are grateful for the care that went into the
+reports. If you run 1.8.1 or earlier, upgrade the server and the agents before
+you read on.</p>
+<p>An access gateway concentrates trust, so a mistake in it costs more than a
+mistake in most software. The most serious bug of the year let a user's
+command reach the agent's own management channel. The fix was to separate the
+two channels, not to filter the command better. New protocols and integrations
+in 2027 have to keep that separation.</p>
+<p>If you find a problem, the
+<a href="https://github.com/orion-belt-dev/orion-belt/blob/master/SECURITY.md" target="_blank" rel="noopener noreferrer" class="">security policy</a>
+explains how to report it.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-is-open-for-2027">What is open for 2027<a href="https://orion-belt.dev/blog/roadmap-2027#what-is-open-for-2027" class="hash-link" aria-label="Direct link to What is open for 2027" title="Direct link to What is open for 2027" translate="no">​</a></h2>
+<p>These are the large pieces of work that nothing else blocks. We are not
+attaching dates or version numbers: this is a small project, and a date we
+miss is worse than no date. The list is not in order of priority.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="identity-saml-and-ldap">Identity: SAML and LDAP<a href="https://orion-belt.dev/blog/roadmap-2027#identity-saml-and-ldap" class="hash-link" aria-label="Direct link to Identity: SAML and LDAP" title="Direct link to Identity: SAML and LDAP" translate="no">​</a></h3>
+<p>OpenID Connect covers Okta, Entra ID, Keycloak and Google. Some organisations
+require SAML, and many self-hosted teams run Active Directory. We plan
+<a href="https://github.com/orion-belt-dev/orion-belt/issues/12" target="_blank" rel="noopener noreferrer" class="">SAML sign-in</a> for the
+console and
+<a href="https://github.com/orion-belt-dev/orion-belt/issues/13" target="_blank" rel="noopener noreferrer" class="">user and group sync from LDAP</a>,
+nested groups included.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-secrets-vault">A secrets vault<a href="https://orion-belt.dev/blog/roadmap-2027#a-secrets-vault" class="hash-link" aria-label="Direct link to A secrets vault" title="Direct link to A secrets vault" translate="no">​</a></h3>
+<p>Orion Belt controls who reaches a machine, but it does not manage the
+passwords and keys on it. An
+<a href="https://github.com/orion-belt-dev/orion-belt/issues/20" target="_blank" rel="noopener noreferrer" class="">encrypted store</a> comes
+first. Credential injection, rotation, a HashiCorp Vault backend and an audit
+log of secret use all build on it.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-database-gateway">A database gateway<a href="https://orion-belt.dev/blog/roadmap-2027#a-database-gateway" class="hash-link" aria-label="Direct link to A database gateway" title="Direct link to A database gateway" translate="no">​</a></h3>
+<p><a href="https://github.com/orion-belt-dev/orion-belt/issues/34" target="_blank" rel="noopener noreferrer" class="">PostgreSQL and MySQL through the gateway</a>,
+with a temporary database user for each session where the database supports it.
+<a href="https://github.com/orion-belt-dev/orion-belt/issues/35" target="_blank" rel="noopener noreferrer" class="">Query policy</a> and an
+<a href="https://github.com/orion-belt-dev/orion-belt/issues/36" target="_blank" rel="noopener noreferrer" class="">SQL audit log</a> come
+after that. It is the gap that most often makes another tool the better
+choice, as our <a class="" href="https://orion-belt.dev/compare">comparison page</a> says.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="high-availability">High availability<a href="https://orion-belt.dev/blog/roadmap-2027#high-availability" class="hash-link" aria-label="Direct link to High availability" title="Direct link to High availability" translate="no">​</a></h3>
+<p>Today there is one gateway, and when it is down nobody gets in through it.
+<a href="https://github.com/orion-belt-dev/orion-belt/issues/19" target="_blank" rel="noopener noreferrer" class="">Running several instances</a>
+has to keep sign-in and session checks working when one of them stops.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rdp-and-vnc-recording">RDP and VNC recording<a href="https://orion-belt.dev/blog/roadmap-2027#rdp-and-vnc-recording" class="hash-link" aria-label="Direct link to RDP and VNC recording" title="Direct link to RDP and VNC recording" translate="no">​</a></h3>
+<p>Remote desktop connections are audited but not recorded. Recording them means
+the gateway has to take part in the protocol instead of relaying it. That work
+covers <a href="https://github.com/orion-belt-dev/orion-belt/issues/32" target="_blank" rel="noopener noreferrer" class="">replay and live watch</a>,
+then <a href="https://github.com/orion-belt-dev/orion-belt/issues/33" target="_blank" rel="noopener noreferrer" class="">clipboard and file transfer controls</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="policies-and-the-access-graph">Policies and the access graph<a href="https://orion-belt.dev/blog/roadmap-2027#policies-and-the-access-graph" class="hash-link" aria-label="Direct link to Policies and the access graph" title="Direct link to Policies and the access graph" translate="no">​</a></h3>
+<p><a href="https://github.com/orion-belt-dev/orion-belt/issues/42" target="_blank" rel="noopener noreferrer" class="">Open Policy Agent</a>
+would let admins write access rules in Rego next to the relationship-based
+grants, and a rule that fails to evaluate would deny by default. A
+<a href="https://github.com/orion-belt-dev/orion-belt/issues/58" target="_blank" rel="noopener noreferrer" class="">graph explorer</a> in the
+console would show the path that gives someone access to a machine.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cloud-accounts">Cloud accounts<a href="https://orion-belt.dev/blog/roadmap-2027#cloud-accounts" class="hash-link" aria-label="Direct link to Cloud accounts" title="Direct link to Cloud accounts" translate="no">​</a></h3>
+<p><a href="https://github.com/orion-belt-dev/orion-belt/issues/30" target="_blank" rel="noopener noreferrer" class="">Temporary access to AWS, Azure and Google Cloud</a>,
+following the same request, approve and expire steps as a machine.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-does-not-change">What does not change<a href="https://orion-belt.dev/blog/roadmap-2027#what-does-not-change" class="hash-link" aria-label="Direct link to What does not change" title="Direct link to What does not change" translate="no">​</a></h2>
+<ul>
+<li class=""><strong>Targets open no ports.</strong> Agents dial out. A new protocol has to work that
+way too.</li>
+<li class=""><strong>Stable API.</strong> <code>/api/v1</code> keeps its
+<a href="https://github.com/orion-belt-dev/orion-belt/blob/master/docs/API_STABILITY.md" target="_blank" rel="noopener noreferrer" class="">compatibility promise</a>.</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-to-influence-the-order">How to influence the order<a href="https://orion-belt.dev/blog/roadmap-2027#how-to-influence-the-order" class="hash-link" aria-label="Direct link to How to influence the order" title="Direct link to How to influence the order" translate="no">​</a></h2>
+<p>Comment on the issue you need and describe your setup: which identity
+provider, which databases, how many machines. A concrete case moves an issue
+up faster than a vote. For code contributions, the
+<a href="https://github.com/orion-belt-dev/orion-belt/blob/master/docs/ROADMAP.md" target="_blank" rel="noopener noreferrer" class="">roadmap</a>
+shows which issues are ready and which wait on others.</p>
+<p>Thank you to everyone who ran Orion Belt in 2026, and to those who sent code,
+bug reports and questions. You can find us on
+<a href="https://github.com/orion-belt-dev/orion-belt/discussions" target="_blank" rel="noopener noreferrer" class="">GitHub Discussions</a>
+and <a href="https://discord.gg/w62S8jxTHJ" target="_blank" rel="noopener noreferrer" class="">Discord</a>.</p>]]></content>
+        <author>
+            <name>Orion Belt</name>
+            <uri>https://orion-belt.dev</uri>
+        </author>
+        <category label="PAM" term="PAM"/>
+        <category label="Self-hosted" term="Self-hosted"/>
+        <category label="Architecture" term="Architecture"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Orion Belt vs Apache Guacamole — remote desktops in a browser or controlled access]]></title>
+        <id>https://orion-belt.dev/blog/orion-belt-vs-guacamole</id>
+        <link href="https://orion-belt.dev/blog/orion-belt-vs-guacamole"/>
+        <updated>2027-01-01T18:30:00.000Z</updated>
+        <summary type="html"><![CDATA[Apache Guacamole puts RDP, VNC and SSH in a browser tab. Orion Belt controls who gets access, for how long, and through which agent. How they compare, and how to choose.]]></summary>
+        <content type="html"><![CDATA[<p>Apache Guacamole and Orion Belt both sit between people and machines, but they
+solve different problems. Guacamole shows a remote desktop in a browser, with
+nothing to install on the user's side. Orion Belt decides who may reach a
+machine, for how long, and keeps a record of it.</p>
+<!-- -->
+<p>We make Orion Belt, so read this with that in mind. The facts about Guacamole
+come from the manual for 1.6.0, the latest release as of 1 January 2027.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="side-by-side">Side by side<a href="https://orion-belt.dev/blog/orion-belt-vs-guacamole#side-by-side" class="hash-link" aria-label="Direct link to Side by side" title="Direct link to Side by side" translate="no">​</a></h2>
+<table><thead><tr><th></th><th>Orion Belt 1.8</th><th>Apache Guacamole 1.6</th></tr></thead><tbody><tr><td>License</td><td>AGPL-3.0</td><td>Apache-2.0</td></tr><tr><td>Main job</td><td>Access control and audit</td><td>Remote desktops in the browser</td></tr><tr><td>Protocols</td><td>SSH, SCP, RDP, VNC, Kubernetes API</td><td>RDP, VNC, SSH, telnet, Kubernetes pod consoles</td></tr><tr><td>How people connect</td><td>OpenSSH, <code>osh</code>, their own RDP or VNC client, kubectl, or a web terminal for SSH</td><td>A browser</td></tr><tr><td>Reaching targets</td><td>Agents dial out</td><td><code>guacd</code> connects to the target</td></tr><tr><td>Recording</td><td>SSH and web terminal; RDP and VNC audited only</td><td>Graphical sessions and terminal text</td></tr><tr><td>Clipboard control for RDP and VNC</td><td>No</td><td>Yes</td></tr><tr><td>Access requests and expiry</td><td>Built in</td><td>Not described in the manual; an extension restricts logins and connections by time and host</td></tr><tr><td>Sign-in</td><td>SSH keys, password with TOTP, security keys, OIDC for the console</td><td>Database, LDAP, OIDC, SAML, RADIUS and more, with TOTP or Duo</td></tr><tr><td>What you run</td><td>One Go binary and PostgreSQL</td><td><code>guacd</code>, a Java web application and usually a database</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="remote-desktops">Remote desktops<a href="https://orion-belt.dev/blog/orion-belt-vs-guacamole#remote-desktops" class="hash-link" aria-label="Direct link to Remote desktops" title="Direct link to Remote desktops" translate="no">​</a></h2>
+<p>Guacamole is ahead here. It draws the desktop in the browser, can record it, and
+can turn the clipboard off. Orion Belt relays RDP and VNC to the client already
+on your computer:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">osh rdp win-01    </span><span class="token comment" style="color:#999988;font-style:italic"># prints a local address for your RDP client</span><br></div></code></pre></div></div>
+<p>The connection is checked against a grant and written to the audit log, but the
+picture is not recorded
+(<a href="https://github.com/orion-belt-dev/orion-belt/issues/32" target="_blank" rel="noopener noreferrer" class="">#32</a>). There is no
+Windows agent either, so a Linux machine on the same network runs the agent and
+relays to the Windows host.</p>
+<p>What Orion Belt adds is the network side and the time limit. The Windows host
+needs no port open to the outside, and the right to connect ends with the
+grant. See <a class="" href="https://orion-belt.dev/blog/secure-rdp-without-exposing-3389">Secure RDP without exposing port 3389</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="ssh">SSH<a href="https://orion-belt.dev/blog/orion-belt-vs-guacamole#ssh" class="hash-link" aria-label="Direct link to SSH" title="Direct link to SSH" translate="no">​</a></h2>
+<p>Guacamole's SSH is a terminal in the browser. That is handy from a borrowed
+computer, but Ansible, <code>scp</code> and editors that work over SSH can't use it. Orion Belt
+accepts stock OpenSSH, so those keep working:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token function" style="color:#d73a49">ssh</span><span class="token plain"> alice+web-01@gateway.example.com</span><br></div></code></pre></div></div>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pick-guacamole-if">Pick Guacamole if<a href="https://orion-belt.dev/blog/orion-belt-vs-guacamole#pick-guacamole-if" class="hash-link" aria-label="Direct link to Pick Guacamole if" title="Direct link to Pick Guacamole if" translate="no">​</a></h2>
+<ul>
+<li class="">people need a desktop from a browser, on computers you don't manage;</li>
+<li class="">you need RDP or VNC sessions recorded;</li>
+<li class="">a fixed list of connections for each user is enough.</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pick-orion-belt-if">Pick Orion Belt if<a href="https://orion-belt.dev/blog/orion-belt-vs-guacamole#pick-orion-belt-if" class="hash-link" aria-label="Direct link to Pick Orion Belt if" title="Direct link to Pick Orion Belt if" translate="no">​</a></h2>
+<ul>
+<li class="">most of the work is SSH, Ansible or kubectl;</li>
+<li class="">access should be requested, approved and expired;</li>
+<li class="">the machines are behind NAT and nothing can connect in to them.</li>
+</ul>
+<p>Some teams need both kinds of tool: Guacamole for desktops, and a gateway such
+as Orion Belt for servers and clusters. To try Orion Belt, run
+<a class="" href="https://orion-belt.dev/docs/quickstart/try-in-10-minutes">the Docker demo</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sources">Sources<a href="https://orion-belt.dev/blog/orion-belt-vs-guacamole#sources" class="hash-link" aria-label="Direct link to Sources" title="Direct link to Sources" translate="no">​</a></h2>
+<p>The <a href="https://guacamole.apache.org/doc/gug/" target="_blank" rel="noopener noreferrer" class="">Guacamole manual</a>, in particular
+<a href="https://guacamole.apache.org/doc/gug/guacamole-architecture.html" target="_blank" rel="noopener noreferrer" class="">architecture</a>,
+<a href="https://guacamole.apache.org/doc/gug/configuring-guacamole.html" target="_blank" rel="noopener noreferrer" class="">connection settings</a>,
+<a href="https://guacamole.apache.org/doc/gug/recording-playback.html" target="_blank" rel="noopener noreferrer" class="">recording playback</a>
+and <a href="https://guacamole.apache.org/doc/gug/auth-restrict.html" target="_blank" rel="noopener noreferrer" class="">login and connection restrictions</a>.
+If something here is wrong or out of date,
+<a href="https://github.com/orion-belt-dev/orion-belt/issues" target="_blank" rel="noopener noreferrer" class="">open an issue</a>. More tools
+are on the <a class="" href="https://orion-belt.dev/compare">comparison page</a>.</p>]]></content>
+        <author>
+            <name>Orion Belt</name>
+            <uri>https://orion-belt.dev</uri>
+        </author>
+        <category label="RDP and VNC" term="RDP and VNC"/>
+        <category label="SSH" term="SSH"/>
+        <category label="Self-hosted" term="Self-hosted"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Orion Belt vs JumpServer — a focused gateway or a full PAM platform]]></title>
+        <id>https://orion-belt.dev/blog/orion-belt-vs-jumpserver</id>
+        <link href="https://orion-belt.dev/blog/orion-belt-vs-jumpserver"/>
+        <updated>2027-01-01T18:20:00.000Z</updated>
+        <summary type="html"><![CDATA[Orion Belt and JumpServer compared. What JumpServer's Community Edition includes, what needs Enterprise, how each reaches targets, and when to pick one over the other.]]></summary>
+        <content type="html"><![CDATA[<p>JumpServer is one of the most widely used open source PAM platforms, and it
+does a lot more than Orion Belt. The questions that decide between them are how
+much of that you need, whether you need approvals or single sign-on without a
+subscription, and how your targets can be reached.</p>
+<!-- -->
+<p>We make Orion Belt, so read this with that in mind. The facts about JumpServer
+come from its own site and documentation as of 1 January 2027, when 5.3.0 was
+the latest release.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="side-by-side">Side by side<a href="https://orion-belt.dev/blog/orion-belt-vs-jumpserver#side-by-side" class="hash-link" aria-label="Direct link to Side by side" title="Direct link to Side by side" translate="no">​</a></h2>
+<table><thead><tr><th></th><th>Orion Belt 1.8</th><th>JumpServer Community</th><th>JumpServer Enterprise</th></tr></thead><tbody><tr><td>License</td><td>AGPL-3.0</td><td>GPL-3.0</td><td>Commercial subscription</td></tr><tr><td>Size limit</td><td>None</td><td>5,000 assets</td><td>By plan</td></tr><tr><td>Protocols</td><td>SSH, SCP, RDP, VNC, Kubernetes</td><td>SSH, RDP, VNC, Kubernetes, databases</td><td>Adds Oracle and SQL Server</td></tr><tr><td>Reaching targets</td><td>Agents dial out</td><td>Connects to the asset, or through an SSH gateway in its zone</td><td>Same</td></tr><tr><td>Session recording</td><td>SSH and web terminal; RDP and VNC audited only</td><td>Yes</td><td>Yes</td></tr><tr><td>Command filtering</td><td>Yes</td><td>Yes</td><td>Yes</td></tr><tr><td>Access requests and approval</td><td>Yes</td><td>No</td><td>Yes</td></tr><tr><td>Identity providers</td><td>OIDC for the console</td><td>LDAP and AD</td><td>Adds OIDC, SAML 2.0 and OAuth 2.0</td></tr><tr><td>Stored account passwords</td><td>No</td><td>Yes</td><td>Adds rotation</td></tr><tr><td>High availability</td><td>No</td><td>No</td><td>Standard plan and up</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-jumpserver-does-better">What JumpServer does better<a href="https://orion-belt.dev/blog/orion-belt-vs-jumpserver#what-jumpserver-does-better" class="hash-link" aria-label="Direct link to What JumpServer does better" title="Direct link to What JumpServer does better" translate="no">​</a></h2>
+<p>JumpServer keeps the accounts of your assets, so people can open a session
+without knowing the password. Orion Belt has no vault yet
+(<a href="https://github.com/orion-belt-dev/orion-belt/issues/20" target="_blank" rel="noopener noreferrer" class="">#20</a>).</p>
+<p>It proxies databases, and it opens remote desktops in the browser and records
+them. It has had years of use in large organisations, documentation in several
+languages and a company that sells support. If you need a full PAM platform
+now, it belongs on your shortlist and Orion Belt probably doesn't.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-orion-belt-does-differently">What Orion Belt does differently<a href="https://orion-belt.dev/blog/orion-belt-vs-jumpserver#what-orion-belt-does-differently" class="hash-link" aria-label="Direct link to What Orion Belt does differently" title="Direct link to What Orion Belt does differently" translate="no">​</a></h2>
+<p><strong>Approvals and OIDC are in the only edition.</strong> JumpServer's
+<a href="https://www.jumpserver.com/pricing" target="_blank" rel="noopener noreferrer" class="">pricing page</a> puts ticket approval,
+just-in-time access and OIDC or SAML sign-in in Enterprise. Orion Belt has
+<a class="" href="https://orion-belt.dev/docs/guides/permissions-management">access requests</a> and
+<a class="" href="https://orion-belt.dev/docs/guides/single-sign-on">OIDC with group mappings</a> in the AGPL release.</p>
+<p><strong>Nothing has to accept a connection.</strong> JumpServer reaches an isolated network
+through a <a href="https://www.jumpserver.com/docs/features/console/assets/zones.md" target="_blank" rel="noopener noreferrer" class="">gateway host</a>
+that must itself be reachable from JumpServer. An Orion Belt agent dials out, so
+a site behind NAT needs no port open at all. In exchange, you have an agent to
+install and keep updated on your machines.</p>
+<p><strong>Less to run.</strong> The Orion Belt gateway is one binary and a PostgreSQL
+database. JumpServer is a set of services, and its quickstart asks for a server
+with at least 4 CPU cores and 8 GB of RAM.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pick-jumpserver-if">Pick JumpServer if<a href="https://orion-belt.dev/blog/orion-belt-vs-jumpserver#pick-jumpserver-if" class="hash-link" aria-label="Direct link to Pick JumpServer if" title="Direct link to Pick JumpServer if" translate="no">​</a></h2>
+<ul>
+<li class="">you need databases, web apps or stored passwords behind one login;</li>
+<li class="">you need remote desktops in the browser, with recordings;</li>
+<li class="">you want a vendor with a support contract.</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pick-orion-belt-if">Pick Orion Belt if<a href="https://orion-belt.dev/blog/orion-belt-vs-jumpserver#pick-orion-belt-if" class="hash-link" aria-label="Direct link to Pick Orion Belt if" title="Direct link to Pick Orion Belt if" translate="no">​</a></h2>
+<ul>
+<li class="">most of your access is SSH, with some Kubernetes, RDP or VNC;</li>
+<li class="">your targets can't accept inbound connections;</li>
+<li class="">you want approvals, expiry and OIDC without a subscription.</li>
+</ul>
+<p>You can try Orion Belt with <a class="" href="https://orion-belt.dev/docs/quickstart/try-in-10-minutes">the Docker demo</a>,
+and JumpServer with <a href="https://www.jumpserver.com/docs/quickstart.md" target="_blank" rel="noopener noreferrer" class="">its quickstart</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sources">Sources<a href="https://orion-belt.dev/blog/orion-belt-vs-jumpserver#sources" class="hash-link" aria-label="Direct link to Sources" title="Direct link to Sources" translate="no">​</a></h2>
+<p>JumpServer's <a href="https://github.com/jumpserver/jumpserver" target="_blank" rel="noopener noreferrer" class="">README</a>,
+<a href="https://www.jumpserver.com/pricing" target="_blank" rel="noopener noreferrer" class="">pricing and edition comparison</a>,
+<a href="https://www.jumpserver.com/docs/features/console/assets/zones.md" target="_blank" rel="noopener noreferrer" class="">zones</a> and
+<a href="https://www.jumpserver.com/docs/features/audits/sessions/asset-sessions.md" target="_blank" rel="noopener noreferrer" class="">session records</a>
+pages. If something here is wrong or out of date,
+<a href="https://github.com/orion-belt-dev/orion-belt/issues" target="_blank" rel="noopener noreferrer" class="">open an issue</a>. More tools
+are on the <a class="" href="https://orion-belt.dev/compare">comparison page</a>.</p>]]></content>
+        <author>
+            <name>Orion Belt</name>
+            <uri>https://orion-belt.dev</uri>
+        </author>
+        <category label="SSH" term="SSH"/>
+        <category label="PAM" term="PAM"/>
+        <category label="Self-hosted" term="Self-hosted"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Orion Belt vs HashiCorp Boundary — options after the Community Edition was archived]]></title>
+        <id>https://orion-belt.dev/blog/orion-belt-vs-boundary</id>
+        <link href="https://orion-belt.dev/blog/orion-belt-vs-boundary"/>
+        <updated>2027-01-01T18:10:00.000Z</updated>
+        <summary type="html"><![CDATA[Boundary Community Edition was archived in October 2026 and gets no more security patches. How Orion Belt compares, which Boundary setups it can replace, and which it can't.]]></summary>
+        <content type="html"><![CDATA[<p>HashiCorp archived the Boundary Community Edition repository in October 2026.
+Its <a href="https://github.com/hashicorp/boundary" target="_blank" rel="noopener noreferrer" class="">README</a> says that no new releases,
+bug fixes or security patches are planned, and that development continues in
+HCP Boundary and Boundary Enterprise. If you run the Community Edition, you
+have a decision to make this year.</p>
+<!-- -->
+<p>We make Orion Belt, so read this with that in mind. The facts about Boundary
+come from HashiCorp's own pages as of 1 January 2027.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="your-options">Your options<a href="https://orion-belt.dev/blog/orion-belt-vs-boundary#your-options" class="hash-link" aria-label="Direct link to Your options" title="Direct link to Your options" translate="no">​</a></h2>
+<ol>
+<li class=""><strong>Move to HCP Boundary or Boundary Enterprise.</strong> You keep the model, the
+Terraform configuration and the clients. It is the least work if the budget
+is there and your team already runs Vault.</li>
+<li class=""><strong>Stay on the last Community release.</strong> 0.21.3 keeps working, but nobody
+plans to patch it. That is hard to justify for the component that guards
+your servers.</li>
+<li class=""><strong>Move to another tool.</strong> Orion Belt is one.
+<a class="" href="https://orion-belt.dev/blog/orion-belt-vs-warpgate">Warpgate</a> is another, and has a
+<a href="https://warpgate.null.page/migrating-from-boundary/" target="_blank" rel="noopener noreferrer" class="">migration guide for Boundary users</a>.</li>
+</ol>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="side-by-side">Side by side<a href="https://orion-belt.dev/blog/orion-belt-vs-boundary#side-by-side" class="hash-link" aria-label="Direct link to Side by side" title="Direct link to Side by side" translate="no">​</a></h2>
+<table><thead><tr><th></th><th>Orion Belt 1.8</th><th>Boundary</th></tr></thead><tbody><tr><td>License</td><td>AGPL-3.0</td><td>Community Edition under the Business Source License, archived; Enterprise and HCP are commercial</td></tr><tr><td>Parts to run</td><td>One gateway and PostgreSQL, plus agents</td><td>Controllers, workers and a database; HashiCorp hosts the control plane in HCP</td></tr><tr><td>Reaching private networks</td><td>An agent on the target or its network dials out</td><td>Workers, chained as multi-hop sessions for outbound-only networks</td></tr><tr><td>Protocols</td><td>SSH, SCP, RDP, VNC, Kubernetes</td><td>Any TCP target, with more support for SSH and RDP</td></tr><tr><td>On the user's computer</td><td>OpenSSH, or <code>osh</code> for RDP, VNC and Kubernetes</td><td>The Boundary CLI or Desktop client</td></tr><tr><td>Session recording</td><td>SSH and web terminal</td><td>SSH and RDP, in HCP Plus and Enterprise</td></tr><tr><td>Access requests</td><td>Built in, with approval and expiry</td><td>Not on HashiCorp's feature list</td></tr><tr><td>Credentials</td><td>SSH keys, or the optional built-in SSH CA</td><td>Brokered or injected, including from Vault</td></tr><tr><td>Single sign-on</td><td>OIDC for the console</td><td>OIDC and LDAP</td></tr><tr><td>Terraform provider</td><td>No</td><td>Yes</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="where-the-two-models-meet">Where the two models meet<a href="https://orion-belt.dev/blog/orion-belt-vs-boundary#where-the-two-models-meet" class="hash-link" aria-label="Direct link to Where the two models meet" title="Direct link to Where the two models meet" translate="no">​</a></h2>
+<p>A Boundary worker in a private network and an Orion Belt agent answer the same
+question: how do you reach a machine without opening its network? An Orion Belt
+agent usually runs on the target itself, so a grant names a machine. For RDP
+and VNC, one agent can also relay to a desktop on its network.</p>
+<p>Access is described differently. Boundary has organisations, projects and roles
+with grant strings. Orion Belt grants a user access to a machine, as named
+remote users, for a period. <a class="" href="https://orion-belt.dev/docs/guides/access-roles">Access roles</a> bundle
+those grants, and machine tags decide which machines a role covers.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-orion-belt-cant-replace-it">When Orion Belt can't replace it<a href="https://orion-belt.dev/blog/orion-belt-vs-boundary#when-orion-belt-cant-replace-it" class="hash-link" aria-label="Direct link to When Orion Belt can't replace it" title="Direct link to When Orion Belt can't replace it" translate="no">​</a></h2>
+<ul>
+<li class=""><strong>Databases and other TCP services.</strong> Orion Belt has no generic TCP target.
+The <a href="https://github.com/orion-belt-dev/orion-belt/issues/34" target="_blank" rel="noopener noreferrer" class="">database gateway</a>
+is planned, not shipped.</li>
+<li class=""><strong>Vault-issued credentials.</strong> There is no credential injection yet.</li>
+<li class=""><strong>Several controllers.</strong> Orion Belt runs as one gateway, with no high
+availability mode.</li>
+<li class=""><strong>Everything in Terraform.</strong> There is an API and SDKs, but no provider.</li>
+</ul>
+<p>If you depend on one of these, one of the commercial Boundary editions or
+another tool will fit better.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-it-is-a-good-fit">When it is a good fit<a href="https://orion-belt.dev/blog/orion-belt-vs-boundary#when-it-is-a-good-fit" class="hash-link" aria-label="Direct link to When it is a good fit" title="Direct link to When it is a good fit" translate="no">​</a></h2>
+<p>If you used Boundary mainly to reach SSH hosts in private networks, Orion Belt
+covers that, and adds session recording and access requests.</p>
+<p>A careful way to move:</p>
+<ol>
+<li class="">Install the gateway next to Boundary. Neither touches the other.</li>
+<li class="">Add agents to a few machines, using <strong>Add agent</strong> in the console.</li>
+<li class="">Recreate the Boundary roles for those machines as access roles, and map your
+identity provider's groups to them with
+<a class="" href="https://orion-belt.dev/docs/guides/single-sign-on">single sign-on</a>.</li>
+<li class="">Have people connect with <code>ssh user+machine@gateway</code> and check the recordings.</li>
+<li class="">Move the remaining machines in groups, then shut down the workers.</li>
+</ol>
+<p>To see it first, run <a class="" href="https://orion-belt.dev/docs/quickstart/try-in-10-minutes">the Docker demo</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sources">Sources<a href="https://orion-belt.dev/blog/orion-belt-vs-boundary#sources" class="hash-link" aria-label="Direct link to Sources" title="Direct link to Sources" translate="no">​</a></h2>
+<p>HashiCorp's <a href="https://github.com/hashicorp/boundary" target="_blank" rel="noopener noreferrer" class="">Boundary README</a>,
+<a href="https://developer.hashicorp.com/boundary/docs/overview/what-is-boundary" target="_blank" rel="noopener noreferrer" class="">edition table</a>,
+<a href="https://developer.hashicorp.com/boundary/docs/concepts/workers" target="_blank" rel="noopener noreferrer" class="">workers</a> and
+<a href="https://developer.hashicorp.com/boundary/docs/session-recording" target="_blank" rel="noopener noreferrer" class="">session recording</a>
+pages. If something here is wrong or out of date,
+<a href="https://github.com/orion-belt-dev/orion-belt/issues" target="_blank" rel="noopener noreferrer" class="">open an issue</a>. More tools
+are on the <a class="" href="https://orion-belt.dev/compare">comparison page</a>.</p>]]></content>
+        <author>
+            <name>Orion Belt</name>
+            <uri>https://orion-belt.dev</uri>
+        </author>
+        <category label="SSH" term="SSH"/>
+        <category label="PAM" term="PAM"/>
+        <category label="Self-hosted" term="Self-hosted"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Orion Belt vs Warpgate — two open source bastions, two network models]]></title>
+        <id>https://orion-belt.dev/blog/orion-belt-vs-warpgate</id>
+        <link href="https://orion-belt.dev/blog/orion-belt-vs-warpgate"/>
+        <updated>2027-01-01T18:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Orion Belt and Warpgate compared. Agents that dial out or a bastion that connects in, access requests, recording, databases, clustering and single sign-on, and when to pick each one.]]></summary>
+        <content type="html"><![CDATA[<p>Warpgate and Orion Belt are both open source, self-hosted, and work with the
+SSH client you already have. The main difference is who opens the connection
+to the target. In Warpgate the bastion connects to it. In Orion Belt an agent
+on the target connects to the gateway.</p>
+<!-- -->
+<p>We make Orion Belt, so read this with that in mind. The facts about Warpgate
+come from its own documentation as of 1 January 2027, when 0.32.0 was the
+latest release.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="side-by-side">Side by side<a href="https://orion-belt.dev/blog/orion-belt-vs-warpgate#side-by-side" class="hash-link" aria-label="Direct link to Side by side" title="Direct link to Side by side" translate="no">​</a></h2>
+<table><thead><tr><th></th><th>Orion Belt 1.8</th><th>Warpgate 0.32</th></tr></thead><tbody><tr><td>License</td><td>AGPL-3.0</td><td>Apache-2.0</td></tr><tr><td>Reaching targets</td><td>An agent on the target, or on its network, dials out</td><td>Warpgate connects to the target, directly or through an SSH jump host</td></tr><tr><td>Installed on targets</td><td>The agent</td><td>Nothing</td></tr><tr><td>Protocols</td><td>SSH, SCP, RDP, VNC, Kubernetes</td><td>SSH, HTTPS, Kubernetes, MySQL, PostgreSQL, RDP, VNC</td></tr><tr><td>Recording</td><td>SSH and web terminal, live and replay; RDP and VNC audited only</td><td>SSH, Kubernetes exec, RDP and VNC replay; request and query logs for HTTP and databases</td></tr><tr><td>Access requests</td><td>Request with a reason, approve in the console, CLI, API or chat, with an expiry</td><td>Ticket requests, and optional admin approval of each connection</td></tr><tr><td>Single sign-on</td><td>OIDC for the console, with group mappings</td><td>OIDC, with group mappings</td></tr><tr><td>LDAP</td><td>No</td><td>Imports users and syncs their SSH keys</td></tr><tr><td>High availability</td><td>No</td><td>Several nodes on a shared MySQL or PostgreSQL database</td></tr><tr><td>What you run</td><td>One Go binary and PostgreSQL</td><td>One Rust binary with SQLite, or MySQL or PostgreSQL</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-network-decides-most-of-it">The network decides most of it<a href="https://orion-belt.dev/blog/orion-belt-vs-warpgate#the-network-decides-most-of-it" class="hash-link" aria-label="Direct link to The network decides most of it" title="Direct link to The network decides most of it" translate="no">​</a></h2>
+<p>If one host can already reach every target, Warpgate has less to install.
+There is no agent to roll out, patch or monitor.</p>
+<p>If the targets sit behind NAT, at customer sites or in networks where you
+can't open a port, that model needs a VPN or a tunnel of your own. Warpgate's
+documentation <a href="https://warpgate.null.page/migrating-from-boundary/" target="_blank" rel="noopener noreferrer" class="">says so</a>:
+it has no agent that dials out, and it must be able to open a connection to
+every target or to a jump host in front of it. Orion Belt was built for this
+case. The agent needs outbound access to the gateway and nothing else.</p>
+<p>The agent has a cost. It is software running on your machines with enough
+privilege to open sessions, and a bug in it matters. Our
+<a class="" href="https://orion-belt.dev/blog/orion-belt-v1-8-2">1.8.2 release</a> fixed one that let a user run code as
+root through the agent. Without an agent, that kind of bug has nowhere to live.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="access-that-ends-on-its-own">Access that ends on its own<a href="https://orion-belt.dev/blog/orion-belt-vs-warpgate#access-that-ends-on-its-own" class="hash-link" aria-label="Direct link to Access that ends on its own" title="Direct link to Access that ends on its own" translate="no">​</a></h2>
+<p>In Orion Belt the request is the normal way in. Someone asks for a machine with
+a reason and a duration, an admin or a <a class="" href="https://orion-belt.dev/docs/guides/risk-and-anomalies">risk policy</a>
+approves, and the grant expires. A <a class="" href="https://orion-belt.dev/docs/guides/change-tickets">change ticket</a>
+can be required. For Kubernetes the RoleBinding itself is deleted.</p>
+<p>Warpgate assigns targets through roles. On top of that, a target can
+<a href="https://warpgate.null.page/approvals/" target="_blank" rel="noopener noreferrer" class="">hold each connection</a> until an admin
+approves it, and users can <a href="https://warpgate.null.page/tickets/" target="_blank" rel="noopener noreferrer" class="">request tickets</a>
+that are limited in time. That works well when someone should confirm sessions
+as they happen.</p>
+<p>Orion Belt also has <a class="" href="https://orion-belt.dev/docs/guides/command-rules">command rules</a> and SOC 2,
+ISO 27001 and PCI DSS <a class="" href="https://orion-belt.dev/docs/guides/compliance-reports">reports</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pick-warpgate-if">Pick Warpgate if<a href="https://orion-belt.dev/blog/orion-belt-vs-warpgate#pick-warpgate-if" class="hash-link" aria-label="Direct link to Pick Warpgate if" title="Direct link to Pick Warpgate if" translate="no">​</a></h2>
+<ul>
+<li class="">you need MySQL, PostgreSQL or internal web apps through the bastion;</li>
+<li class="">you need RDP or VNC sessions recorded, or opened in a browser;</li>
+<li class="">you need more than one node;</li>
+<li class="">the bastion can reach your targets and you would rather install nothing on
+them.</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pick-orion-belt-if">Pick Orion Belt if<a href="https://orion-belt.dev/blog/orion-belt-vs-warpgate#pick-orion-belt-if" class="hash-link" aria-label="Direct link to Pick Orion Belt if" title="Direct link to Pick Orion Belt if" translate="no">​</a></h2>
+<ul>
+<li class="">your targets can't accept inbound connections;</li>
+<li class="">access should be requested, approved and expired rather than assigned;</li>
+<li class="">auditors ask who had access to what, and who approved it.</li>
+</ul>
+<p>Both take well under an hour to try. For Orion Belt, start with
+<a class="" href="https://orion-belt.dev/docs/quickstart/try-in-10-minutes">the Docker demo</a>; for Warpgate, with
+<a href="https://warpgate.null.page/getting-started/" target="_blank" rel="noopener noreferrer" class="">its getting started page</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sources">Sources<a href="https://orion-belt.dev/blog/orion-belt-vs-warpgate#sources" class="hash-link" aria-label="Direct link to Sources" title="Direct link to Sources" translate="no">​</a></h2>
+<p>Warpgate's <a href="https://github.com/warp-tech/warpgate" target="_blank" rel="noopener noreferrer" class="">README</a>,
+<a href="https://warpgate.null.page/approvals/" target="_blank" rel="noopener noreferrer" class="">approvals</a>,
+<a href="https://warpgate.null.page/tickets/" target="_blank" rel="noopener noreferrer" class="">tickets</a>,
+<a href="https://warpgate.null.page/recordings/" target="_blank" rel="noopener noreferrer" class="">recordings</a>,
+<a href="https://warpgate.null.page/clustering/" target="_blank" rel="noopener noreferrer" class="">clustering</a> and
+<a href="https://warpgate.null.page/ldap/" target="_blank" rel="noopener noreferrer" class="">LDAP</a> pages. If something here is wrong or
+out of date, <a href="https://github.com/orion-belt-dev/orion-belt/issues" target="_blank" rel="noopener noreferrer" class="">open an issue</a>.
+More tools are on the <a class="" href="https://orion-belt.dev/compare">comparison page</a>.</p>]]></content>
+        <author>
+            <name>Orion Belt</name>
+            <uri>https://orion-belt.dev</uri>
+        </author>
+        <category label="SSH" term="SSH"/>
+        <category label="PAM" term="PAM"/>
+        <category label="Self-hosted" term="Self-hosted"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Orion Belt 1.8.3 — dependency and container image updates]]></title>
         <id>https://orion-belt.dev/blog/orion-belt-v1-8-3</id>
@@ -989,449 +1385,5 @@ Yes. Server and agent images are on GHCR for eight architectures.</p>
         <category label="Ops" term="Ops"/>
         <category label="Self-hosted" term="Self-hosted"/>
         <category label="Linux" term="Linux"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[SSH key management at scale — authorized_keys sprawl, certificates and gateways compared]]></title>
-        <id>https://orion-belt.dev/blog/ssh-key-management-at-scale</id>
-        <link href="https://orion-belt.dev/blog/ssh-key-management-at-scale"/>
-        <updated>2026-10-14T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Three ways to manage SSH access across a fleet — distributing authorized_keys, SSH certificates from a CA, and an access gateway — with how each handles onboarding, offboarding, rotation and audit, and when to combine them.]]></summary>
-        <content type="html"><![CDATA[<p><strong>SSH key sprawl is what happens when every person's public key is copied
-into <code>authorized_keys</code> on every server they ever needed.</strong> Nobody knows
-which keys are still in use, offboarding means editing hundreds of files,
-and a key from a laptop retired three years ago still opens production.
-There are three ways out. This post compares them.</p>
-<!-- -->
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-three-models">The three models<a href="https://orion-belt.dev/blog/ssh-key-management-at-scale#the-three-models" class="hash-link" aria-label="Direct link to The three models" title="Direct link to The three models" translate="no">​</a></h2>
-<table><thead><tr><th></th><th><code>authorized_keys</code> distribution</th><th>SSH certificates (CA)</th><th>Access gateway</th></tr></thead><tbody><tr><td>Where trust lives</td><td>Each host's key files</td><td>The CA public key on each host</td><td>The gateway</td></tr><tr><td>Onboarding</td><td>Push key to N hosts</td><td>Issue a certificate</td><td>Create user + grant</td></tr><tr><td>Offboarding</td><td>Remove key from N hosts</td><td>Stop issuing; old certs expire</td><td>Disable user; access ends now</td></tr><tr><td>Credential lifetime</td><td>Forever</td><td>Hours, by design</td><td>Session; grants can expire</td></tr><tr><td>Per-machine access</td><td>Which hosts got the key</td><td>Principals in the cert</td><td>Grants per machine</td></tr><tr><td>Approval workflow</td><td>None</td><td>None built in</td><td>Built in</td></tr><tr><td>Session recording</td><td>No</td><td>No</td><td>Yes</td></tr><tr><td>Host changes needed</td><td>Every change</td><td>Once (<code>TrustedUserCAKeys</code>)</td><td>Agent install, once</td></tr></tbody></table>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="model-1-distributing-authorized_keys">Model 1: distributing authorized_keys<a href="https://orion-belt.dev/blog/ssh-key-management-at-scale#model-1-distributing-authorized_keys" class="hash-link" aria-label="Direct link to Model 1: distributing authorized_keys" title="Direct link to Model 1: distributing authorized_keys" translate="no">​</a></h2>
-<p>Config management (Ansible, Puppet, Chef) pushes keys to hosts. It works,
-and most teams start here.</p>
-<p>It breaks down on three things:</p>
-<ul>
-<li class=""><strong>Offboarding is a deploy.</strong> Until the run reaches every host, the key
-still works. Hosts that miss the run keep it.</li>
-<li class=""><strong>Keys never expire.</strong> OpenSSH supports an <code>expiry-time</code> option in
-<code>authorized_keys</code>, but almost nobody uses it.</li>
-<li class=""><strong>No record of use.</strong> You know who <em>could</em> log in, not who did.</li>
-</ul>
-<p>If you stay here, at least set <code>LogLevel VERBOSE</code> in sshd so logins record
-the key fingerprint, and audit keys against your directory regularly.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="model-2-ssh-certificates">Model 2: SSH certificates<a href="https://orion-belt.dev/blog/ssh-key-management-at-scale#model-2-ssh-certificates" class="hash-link" aria-label="Direct link to Model 2: SSH certificates" title="Direct link to Model 2: SSH certificates" translate="no">​</a></h2>
-<p>OpenSSH has supported certificates since 5.4. A CA signs a user's public key
-with a validity window and a list of principals (the accounts it may log in
-as). Hosts trust the CA, not individual keys
-(<a href="https://man.openbsd.org/ssh-keygen#CERTIFICATES" target="_blank" rel="noopener noreferrer" class="">ssh-keygen(1) CERTIFICATES</a>).</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain"># On each host, once:</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">TrustedUserCAKeys /etc/ssh/user_ca.pub</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"># Issuing a cert valid for 8 hours, as user "deploy":</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">ssh-keygen -s user_ca -I alice@example.com -n deploy -V +8h id_ed25519.pub</span><br></div></code></pre></div></div>
-<p>Certificates fix expiry and offboarding: stop issuing and access ends when
-the last certificate runs out. Host certificates fix the other direction,
-replacing "trust on first use" with a CA-signed host key.</p>
-<p>What they don't give you: an approval step, a record of the session, or
-per-request scoping, unless you build the issuing service yourself. The CA
-key also becomes the most sensitive secret you own.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="model-3-an-access-gateway">Model 3: an access gateway<a href="https://orion-belt.dev/blog/ssh-key-management-at-scale#model-3-an-access-gateway" class="hash-link" aria-label="Direct link to Model 3: an access gateway" title="Direct link to Model 3: an access gateway" translate="no">​</a></h2>
-<p>Users authenticate to a gateway; the gateway decides per request whether they
-may reach a machine as a given account, then brokers the session. Users'
-keys never need to be on the targets.</p>
-<p>With Orion Belt:</p>
-<ul>
-<li class="">Users register their own keys with the gateway (<code>osh keys add</code>), and
-remove them the same way.</li>
-<li class="">Grants are per user, machine and remote user. Privileged ones are
-requested <a class="" href="https://orion-belt.dev/blog/jit-access-approvals">just in time</a> and expire.</li>
-<li class="">Every session is recorded at the gateway.</li>
-<li class="">Targets run an agent that <a class="" href="https://orion-belt.dev/blog/why-reverse-ssh-agents">dials out</a>; you
-don't manage keys on them at all.</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="combining-them">Combining them<a href="https://orion-belt.dev/blog/ssh-key-management-at-scale#combining-them" class="hash-link" aria-label="Direct link to Combining them" title="Direct link to Combining them" translate="no">​</a></h2>
-<p>The models stack well. Orion Belt includes an
-<a class="" href="https://orion-belt.dev/blog/optional-ssh-ca">optional SSH CA</a>: it issues short-lived user
-certificates for operators and host certificates for the gateway and agents.
-That gives you short-lived credentials (model 2) behind a gateway with grants,
-approvals and recording (model 3). Static <code>authorized_keys</code> remain only for
-break-glass.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-migration-path">A migration path<a href="https://orion-belt.dev/blog/ssh-key-management-at-scale#a-migration-path" class="hash-link" aria-label="Direct link to A migration path" title="Direct link to A migration path" translate="no">​</a></h2>
-<ol>
-<li class="">Turn on <code>LogLevel VERBOSE</code> and find out which keys are actually used.</li>
-<li class="">Put a gateway in front of production and move people to it.</li>
-<li class="">Turn on short-lived certificates.</li>
-<li class="">Remove personal keys from <code>authorized_keys</code> on targets, host group by host
-group, keeping one documented break-glass key.</li>
-</ol>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="faq">FAQ<a href="https://orion-belt.dev/blog/ssh-key-management-at-scale#faq" class="hash-link" aria-label="Direct link to FAQ" title="Direct link to FAQ" translate="no">​</a></h2>
-<p><strong>How do I revoke an SSH key on all servers at once?</strong>
-With <code>authorized_keys</code>, you can't, only push a change and wait. With
-certificates, use a revocation list (<code>RevokedKeys</code>) or wait for expiry. With a
-gateway, disable the user or remove the key at the gateway, and it takes
-effect on the next connection.</p>
-<p><strong>How often should SSH keys be rotated?</strong>
-Rotation matters less when credentials are short-lived. With certificates
-valid for hours, the user key itself can stay put; protect it with a
-hardware token instead.</p>
-<p><strong>Are SSH certificates better than keys?</strong>
-Certificates are keys plus a signature with an expiry and principals. They
-fix expiry and offboarding; they don't add approvals or recording.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="https://orion-belt.dev/blog/ssh-key-management-at-scale#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
-<ul>
-<li class=""><a class="" href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices">SSH bastion host best practices</a></li>
-<li class=""><a class="" href="https://orion-belt.dev/blog/mfa-webauthn-ssh">MFA and WebAuthn for SSH</a></li>
-</ul>]]></content>
-        <author>
-            <name>Orion Belt</name>
-            <uri>https://orion-belt.dev</uri>
-        </author>
-        <category label="SSH" term="SSH"/>
-        <category label="Security" term="Security"/>
-        <category label="Ops" term="Ops"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Self-service SSH access requests — let engineers see what they can ask for]]></title>
-        <id>https://orion-belt.dev/blog/self-service-ssh-access-requests</id>
-        <link href="https://orion-belt.dev/blog/self-service-ssh-access-requests"/>
-        <updated>2026-09-30T12:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Just-in-time access only works if people know what to request. Orion Belt 1.2.1 adds an access catalog that shows each user what they can request, plus authentication and proxy hardening and a terminal resize fix.]]></summary>
-        <content type="html"><![CDATA[<p><strong>Just-in-time access fails quietly when engineers don't know what to ask
-for.</strong> They guess machine names, request too broadly "to be safe", or ping an
-admin on chat, which is the workflow JIT was supposed to replace.
-<strong>Orion Belt 1.2.1</strong>, released September 29, adds an access catalog to fix
-that.</p>
-<!-- -->
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-access-catalog">The access catalog<a href="https://orion-belt.dev/blog/self-service-ssh-access-requests#the-access-catalog" class="hash-link" aria-label="Direct link to The access catalog" title="Direct link to The access catalog" translate="no">​</a></h2>
-<p>The console now shows each user the capabilities they could request, based
-on their current relationships: which machines, as which remote users, with
-which access types. Instead of typing <code>web-03</code> and hoping, they pick from a
-list that only contains things an approver could actually grant them.</p>
-<p>That has a few effects:</p>
-<ul>
-<li class=""><strong>Fewer rejected requests.</strong> Requests for machines a user has no path to
-don't get filed.</li>
-<li class=""><strong>Narrower requests.</strong> When the exact option is visible, people stop asking
-for more than they need.</li>
-<li class=""><strong>No information leak.</strong> The catalog is computed per user, from the same
-relationships the authorization check uses
-(<a class="" href="https://orion-belt.dev/blog/rebac-for-ssh-machines">ReBAC</a>), so it doesn't reveal machines a
-user has no business knowing about.</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-a-request-flows">How a request flows<a href="https://orion-belt.dev/blog/self-service-ssh-access-requests#how-a-request-flows" class="hash-link" aria-label="Direct link to How a request flows" title="Direct link to How a request flows" translate="no">​</a></h2>
-<ol>
-<li class="">The engineer picks a target from the catalog, adds a reason and a
-duration, and submits. Or from the CLI:
-<code>osh --request-access deploy@web-03 --reason "INC-1234" --duration 1800</code>,
-then <code>osh requests list</code> to follow it.</li>
-<li class="">Approvers are notified in the console bell and, with the chat plugins, in
-Slack, Discord, Microsoft Teams or Rocket.Chat, where they can approve in
-place.</li>
-<li class="">On approval the grant is active for the requested duration, then expires
-without anyone revoking it.</li>
-<li class="">The session is recorded and tied to the request in the audit log.</li>
-</ol>
-<p>Detail on the approval side: <a class="" href="https://orion-belt.dev/blog/jit-access-approvals">JIT access approvals</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="also-in-121">Also in 1.2.1<a href="https://orion-belt.dev/blog/self-service-ssh-access-requests#also-in-121" class="hash-link" aria-label="Direct link to Also in 1.2.1" title="Direct link to Also in 1.2.1" translate="no">​</a></h2>
-<ul>
-<li class=""><strong>Authentication, authorization and proxy hardening</strong> across the gateway
-(PR #99).</li>
-<li class=""><strong>Terminal resize fix</strong>: window size changes now reach the target's PTY, so
-full-screen programs (<code>htop</code>, <code>vim</code>, <code>less</code>) redraw correctly when you
-resize your terminal (#103).</li>
-<li class=""><strong>Tracing fix</strong>: the OTLP/HTTP traces path is set explicitly, so HTTP
-collectors receive spans (PR #101).</li>
-<li class="">Dependency updates, including gRPC and the OpenTelemetry SDK.</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="designing-a-request-policy-that-people-follow">Designing a request policy that people follow<a href="https://orion-belt.dev/blog/self-service-ssh-access-requests#designing-a-request-policy-that-people-follow" class="hash-link" aria-label="Direct link to Designing a request policy that people follow" title="Direct link to Designing a request policy that people follow" translate="no">​</a></h2>
-<p>A catalog helps; the policy around it matters more.</p>
-<table><thead><tr><th>Decision</th><th>Suggested default</th></tr></thead><tbody><tr><td>What needs a request</td><td>Production and anything holding customer data</td></tr><tr><td>What stays standing</td><td>Dev and staging, for the team that owns them</td></tr><tr><td>Default duration</td><td>1 hour; 8 hours maximum without a second approver</td></tr><tr><td>Reason field</td><td>Required; link a ticket or incident</td></tr><tr><td>Approvers</td><td>Not the requester; two people for the most sensitive systems</td></tr></tbody></table>
-<p>Keep the request faster than the workaround. If requesting access takes
-longer than finding a shared key in someone's dotfiles, people will find the
-key.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="faq">FAQ<a href="https://orion-belt.dev/blog/self-service-ssh-access-requests#faq" class="hash-link" aria-label="Direct link to FAQ" title="Direct link to FAQ" translate="no">​</a></h2>
-<p><strong>What is a self-service access request?</strong>
-A request a user files themselves for specific, time-limited access, which an
-approver accepts or rejects, instead of asking an admin to change permissions
-by hand.</p>
-<p><strong>Can approvals happen in Slack?</strong>
-Yes. The chat plugins post requests to Slack, Discord, Teams or Rocket.Chat
-with approve and reject actions.</p>
-<p>Release notes:
-<a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.2.1" target="_blank" rel="noopener noreferrer" class="">v1.2.1</a></p>]]></content>
-        <author>
-            <name>Orion Belt</name>
-            <uri>https://orion-belt.dev</uri>
-        </author>
-        <category label="PAM" term="PAM"/>
-        <category label="SSH" term="SSH"/>
-        <category label="Security" term="Security"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tracing SSH sessions with OpenTelemetry — finding the slow hop]]></title>
-        <id>https://orion-belt.dev/blog/opentelemetry-ssh-tracing</id>
-        <link href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing"/>
-        <updated>2026-09-16T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[How Orion Belt traces an SSH session across the gateway, the agent and the target with OpenTelemetry — the span tree, how W3C trace context crosses an SSH channel, what is kept out of spans, and how to turn it on.]]></summary>
-        <content type="html"><![CDATA[<p><strong>When an SSH login through a gateway takes eight seconds, the question is
-which hop is slow: authorization, the gateway → agent tunnel, or the agent →
-target connection.</strong> Logs and metrics don't answer that well. Distributed
-tracing does. Since 1.1.0, Orion Belt emits OpenTelemetry traces for SSH
-sessions across both processes.</p>
-<!-- -->
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="metrics-logs-or-traces">Metrics, logs or traces?<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#metrics-logs-or-traces" class="hash-link" aria-label="Direct link to Metrics, logs or traces?" title="Direct link to Metrics, logs or traces?" translate="no">​</a></h2>
-<table><thead><tr><th>Question</th><th>Use</th></tr></thead><tbody><tr><td>Is it up? How many sessions? Alert me</td><td>Metrics (<code>/metrics</code>, Prometheus)</td></tr><tr><td>What exactly happened in this session?</td><td>Logs and the session recording</td></tr><tr><td><strong>Which hop is slow or failing?</strong></td><td><strong>Traces</strong></td></tr></tbody></table>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-span-tree">The span tree<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#the-span-tree" class="hash-link" aria-label="Direct link to The span tree" title="Direct link to The span tree" translate="no">​</a></h2>
-<p>One trace per SSH session, spanning the gateway and the agent:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">gateway.ssh.session                (gateway, SERVER)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">├── gateway.authorize              machine lookup + permission check</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">├── gateway.agent.open_channel     the gateway → agent hop (CLIENT)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">│   └── agent.session              (agent, SERVER, same trace)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">│       └── agent.target.shell     the agent → target hop</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">│           or agent.target.exec   one-shot command / scp</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">└── gateway.proxy.shell            session body</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">    or gateway.proxy.exec</span><br></div></code></pre></div></div>
-<p>Connect latency shows up in <code>gateway.authorize</code> and
-<code>gateway.agent.open_channel</code>. The <code>proxy.*</code> and <code>target.shell</code> spans last as
-long as the user stays connected: read them as session duration, not
-latency.</p>
-<p>Attributes to filter on: <code>orion.user</code>, <code>orion.target.machine</code>,
-<code>orion.target.remote_user</code>, and <code>orion.session.id</code>, which joins a trace to
-the session recording and the audit log.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="carrying-trace-context-through-ssh">Carrying trace context through SSH<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#carrying-trace-context-through-ssh" class="hash-link" aria-label="Direct link to Carrying trace context through SSH" title="Direct link to Carrying trace context through SSH" translate="no">​</a></h2>
-<p>HTTP has headers for <a href="https://www.w3.org/TR/trace-context/" target="_blank" rel="noopener noreferrer" class="">W3C trace context</a>.
-SSH doesn't. The gateway puts the <code>traceparent</code> into the extra data of the
-SSH channel-open request it sends to the agent, and the agent parents its
-spans on it.</p>
-<p>This is tolerant in both directions. An agent that predates tracing ignores
-the extra data. A new agent that receives none starts its own trace and marks
-it with <code>orion.trace.linked_to_gateway=false</code>. A trace-context problem never
-fails a session, so you can upgrade gateway and agents separately. That
-attribute is also how you spot a half-upgraded fleet.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-stays-out-of-spans">What stays out of spans<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#what-stays-out-of-spans" class="hash-link" aria-label="Direct link to What stays out of spans" title="Direct link to What stays out of spans" translate="no">​</a></h2>
-<p>Spans go to a collector, which usually has weaker access controls than
-session recordings. So commands are recorded as the program name only
-(<code>orion.command</code>), never with arguments or <code>NAME=value</code> environment
-prefixes. A <code>mysql -p...</code> typed by an admin doesn't end up in your tracing
-backend.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="turning-it-on">Turning it on<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#turning-it-on" class="hash-link" aria-label="Direct link to Turning it on" title="Direct link to Turning it on" translate="no">​</a></h2>
-<p>Both sides read the same block. You need both for a full trace.</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-yaml codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token comment" style="color:#999988;font-style:italic"># server.yaml and agent.yaml</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token key atrule" style="color:#00a4db">tracing</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token key atrule" style="color:#00a4db">enabled</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> </span><span class="token boolean important" style="color:#36acaa">true</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token key atrule" style="color:#00a4db">endpoint</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">"otel-collector:4317"</span><span class="token plain">   </span><span class="token comment" style="color:#999988;font-style:italic"># gRPC wants host:port, not a URL</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token key atrule" style="color:#00a4db">protocol</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> grpc                    </span><span class="token comment" style="color:#999988;font-style:italic"># or http</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token key atrule" style="color:#00a4db">insecure</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> </span><span class="token boolean important" style="color:#36acaa">false</span><span class="token plain">                   </span><span class="token comment" style="color:#999988;font-style:italic"># true only for a trusted plaintext link</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token key atrule" style="color:#00a4db">sample_ratio</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> </span><span class="token number" style="color:#36acaa">1.0</span><br></div></code></pre></div></div>
-<p>Leave <code>endpoint</code> empty to use the standard <code>OTEL_EXPORTER_OTLP_*</code>
-environment variables instead. Any OTLP backend works: the OpenTelemetry
-Collector, Jaeger, Grafana Tempo, Honeycomb.</p>
-<p>Service names default to <code>orion-belt-gateway</code> and
-<code>orion-belt-agent-&lt;agent name&gt;</code>. The agent name is included on purpose: a
-fleet that all reports as one service makes the agent hop useless to look at.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-it-costs">What it costs<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#what-it-costs" class="hash-link" aria-label="Direct link to What it costs" title="Direct link to What it costs" translate="no">​</a></h2>
-<p>Disabled means free: no exporter, no tracer provider, one atomic load per
-entry point. Measured with the project's benchmarks on an M1:</p>
-<table><thead><tr><th>Path</th><th>Disabled</th><th>Enabled</th></tr></thead><tbody><tr><td>Start + End a span</td><td>2.3 ns, 0 allocs</td><td>644 ns, 3 allocs</td></tr></tbody></table>
-<p>A test in CI asserts the disabled path doesn't allocate.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="not-traced-yet">Not traced (yet)<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#not-traced-yet" class="hash-link" aria-label="Direct link to Not traced (yet)" title="Direct link to Not traced (yet)" translate="no">​</a></h2>
-<p>The HTTP API isn't instrumented; API requests carry a <code>request_id</code> for log
-correlation instead. Web terminal sessions get the agent hop but no HTTP
-parent span.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="faq">FAQ<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#faq" class="hash-link" aria-label="Direct link to FAQ" title="Direct link to FAQ" translate="no">​</a></h2>
-<p><strong>Can OpenTelemetry trace an SSH connection?</strong>
-Not out of the box: SSH has no header for trace context. A gateway that
-controls both ends can carry it, as Orion Belt does in the channel-open data.</p>
-<p><strong>Does tracing record what users type?</strong>
-No. Spans hold timing, identities and the program name. Keystrokes and output
-are in the session recording, which has its own access controls.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
-<ul>
-<li class=""><a class="" href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2">Orion Belt 1.1 and 1.2</a></li>
-<li class=""><a class="" href="https://orion-belt.dev/blog/why-reverse-ssh-agents">Why reverse SSH agents</a></li>
-</ul>]]></content>
-        <author>
-            <name>Orion Belt</name>
-            <uri>https://orion-belt.dev</uri>
-        </author>
-        <category label="Observability" term="Observability"/>
-        <category label="SSH" term="SSH"/>
-        <category label="Ops" term="Ops"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[What is privileged access management (PAM)? A plain-English guide for infrastructure teams]]></title>
-        <id>https://orion-belt.dev/blog/what-is-privileged-access-management</id>
-        <link href="https://orion-belt.dev/blog/what-is-privileged-access-management"/>
-        <updated>2026-09-02T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Privileged access management (PAM) controls, approves, records and expires access to the accounts and systems that can do the most damage. What PAM covers, the terms (PASM, PEDM, JIT, standing privilege), and how it applies to SSH.]]></summary>
-        <content type="html"><![CDATA[<p><strong>Privileged access management (PAM) is the set of controls that decides
-who may use powerful accounts and systems, when, with whose approval, and
-keeps a record of what they did.</strong> "Privileged" means access that can change
-production, read sensitive data or turn off other controls: root on a server,
-a database admin login, a cloud admin role.</p>
-<!-- -->
-<p>PAM is not to be confused with Linux PAM (Pluggable Authentication Modules),
-the library that handles logins on a Linux host. Same acronym, different
-thing.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-pam-does">What PAM does<a href="https://orion-belt.dev/blog/what-is-privileged-access-management#what-pam-does" class="hash-link" aria-label="Direct link to What PAM does" title="Direct link to What PAM does" translate="no">​</a></h2>
-<table><thead><tr><th>Capability</th><th>Question it answers</th></tr></thead><tbody><tr><td><strong>Access control</strong></td><td>Who may reach which system, as which account?</td></tr><tr><td><strong>Approval</strong></td><td>Did someone else agree before access was granted?</td></tr><tr><td><strong>Time limits</strong></td><td>When does the access end?</td></tr><tr><td><strong>Credential protection</strong></td><td>Does the person ever see the password or key?</td></tr><tr><td><strong>Session recording</strong></td><td>What exactly happened during the session?</td></tr><tr><td><strong>Audit</strong></td><td>Can we prove all of the above to an auditor later?</td></tr></tbody></table>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-vocabulary">The vocabulary<a href="https://orion-belt.dev/blog/what-is-privileged-access-management#the-vocabulary" class="hash-link" aria-label="Direct link to The vocabulary" title="Direct link to The vocabulary" translate="no">​</a></h2>
-<p><strong>Standing privilege</strong>: access that is always on. A key in
-<code>authorized_keys</code>, an admin group membership. It's the default almost
-everywhere, and it's what attackers use after stealing a credential.</p>
-<p><strong>Just-in-time (JIT) access</strong>: access granted for a task and removed
-automatically afterwards. The goal is zero standing privilege: nobody holds
-production access until they need it.
-<a class="" href="https://orion-belt.dev/blog/jit-access-approvals">More on JIT approvals</a>.</p>
-<p><strong>PASM, privileged account and session management</strong>: vaulting shared
-credentials, brokering sessions so the user never sees them, and recording
-those sessions.</p>
-<p><strong>PEDM, privilege elevation and delegation management</strong>: controlling what a
-user may do once logged in, such as <code>sudo</code> policies and endpoint elevation.</p>
-<p><strong>Break-glass access</strong>: an emergency path for when the normal one is down,
-used rarely and audited heavily.</p>
-<p><strong>Least privilege</strong>: the principle behind all of it. Each person gets the
-minimum access needed, for the minimum time.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="why-teams-adopt-pam">Why teams adopt PAM<a href="https://orion-belt.dev/blog/what-is-privileged-access-management#why-teams-adopt-pam" class="hash-link" aria-label="Direct link to Why teams adopt PAM" title="Direct link to Why teams adopt PAM" translate="no">​</a></h2>
-<ul>
-<li class=""><strong>Stolen credentials are the common path in.</strong> The
-<a href="https://www.verizon.com/business/resources/reports/dbir/" target="_blank" rel="noopener noreferrer" class="">Verizon Data Breach Investigations Report</a>
-has listed the use of stolen credentials among the top breach actions for
-years. Access that doesn't exist yet can't be stolen.</li>
-<li class=""><strong>Auditors ask for it.</strong> SOC 2 (CC6.1 to CC6.3), ISO 27001 (Annex A
-access control) and PCI DSS (requirements 7, 8 and 10) all ask who has
-access to what, how it was approved and how it is logged.</li>
-<li class=""><strong>People leave.</strong> Standing keys and group memberships survive offboarding
-far too often.</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pam-for-ssh-specifically">PAM for SSH specifically<a href="https://orion-belt.dev/blog/what-is-privileged-access-management#pam-for-ssh-specifically" class="hash-link" aria-label="Direct link to PAM for SSH specifically" title="Direct link to PAM for SSH specifically" translate="no">​</a></h2>
-<p>Most enterprise PAM suites started with Windows and vaulted passwords. For
-Linux fleets, the privileged path is SSH, and it needs:</p>
-<ol>
-<li class=""><strong>A single entry point</strong> (a gateway or bastion) instead of direct SSH to
-each host.</li>
-<li class=""><strong>Per-machine grants</strong> tied to a person, not a shared key.</li>
-<li class=""><strong>JIT requests</strong> for production, with approval in the console or chat.</li>
-<li class=""><strong>Session recording</strong> taken at the gateway, out of reach of root on the
-target.</li>
-<li class=""><strong>MFA</strong> at the gateway.</li>
-<li class=""><strong>Short-lived credentials</strong> (SSH certificates) instead of static keys.</li>
-</ol>
-<p>Orion Belt is a self-hosted SSH gateway built around those six. Targets run
-an agent that <a class="" href="https://orion-belt.dev/blog/why-reverse-ssh-agents">dials out</a>, so they need no
-inbound SSH port.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pam-vs-related-tools">PAM vs. related tools<a href="https://orion-belt.dev/blog/what-is-privileged-access-management#pam-vs-related-tools" class="hash-link" aria-label="Direct link to PAM vs. related tools" title="Direct link to PAM vs. related tools" translate="no">​</a></h2>
-<table><thead><tr><th>Tool</th><th>Main job</th><th>Overlap with PAM</th></tr></thead><tbody><tr><td>Identity provider (IdP)</td><td>Who you are; SSO</td><td>Feeds PAM identities; doesn't grant server access</td></tr><tr><td>VPN</td><td>Network reachability</td><td>None at the account level</td></tr><tr><td>Bastion / jump host</td><td>One network entry point</td><td>The path, without approvals or recording (<a class="" href="https://orion-belt.dev/blog/bastion-vs-pam">comparison</a>)</td></tr><tr><td>Secrets manager</td><td>Storing credentials for apps</td><td>Overlaps with PASM vaulting</td></tr><tr><td>PAM</td><td>Who, when, approved by whom, recorded</td><td>—</td></tr></tbody></table>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="faq">FAQ<a href="https://orion-belt.dev/blog/what-is-privileged-access-management#faq" class="hash-link" aria-label="Direct link to FAQ" title="Direct link to FAQ" translate="no">​</a></h2>
-<p><strong>Is PAM only for large enterprises?</strong>
-No. The need starts when more than one person has production access. What
-changes with size is how much of it you automate.</p>
-<p><strong>What's the difference between PAM and IAM?</strong>
-IAM manages identities and their general access. PAM is the subset that
-governs the highest-risk access more strictly: approval, time limits and
-recording.</p>
-<p><strong>Does PAM replace sudo policies?</strong>
-No. PAM decides who gets onto the machine and as which account; sudo
-policies (PEDM) decide what that account may do there.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="https://orion-belt.dev/blog/what-is-privileged-access-management#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
-<ul>
-<li class=""><a class="" href="https://orion-belt.dev/blog/open-source-pam-landscape">Open-source PAM and SSH bastion options compared</a></li>
-<li class=""><a class="" href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices">SSH bastion host best practices</a></li>
-<li class=""><a class="" href="https://orion-belt.dev/blog/rebac-for-ssh-machines">ReBAC for SSH machines</a></li>
-</ul>]]></content>
-        <author>
-            <name>Orion Belt</name>
-            <uri>https://orion-belt.dev</uri>
-        </author>
-        <category label="PAM" term="PAM"/>
-        <category label="Security" term="Security"/>
-        <category label="SSH" term="SSH"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[SSH bastion host best practices — a hardening checklist]]></title>
-        <id>https://orion-belt.dev/blog/ssh-bastion-host-best-practices</id>
-        <link href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices"/>
-        <updated>2026-08-19T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[A checklist for running an SSH bastion or jump host safely in 2026 — identity, keys, MFA, network exposure, least privilege, session recording, logging and break-glass — with OpenSSH settings and where a PAM gateway replaces manual work.]]></summary>
-        <content type="html"><![CDATA[<p><strong>A bastion host is the single door into your servers, so it has to be the
-most locked-down machine you run.</strong> This checklist covers the controls that
-matter, in the order they usually go wrong, with the OpenSSH settings for a
-plain jump host and what a PAM gateway does for you.</p>
-<!-- -->
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="1-one-identity-per-person">1. One identity per person<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#1-one-identity-per-person" class="hash-link" aria-label="Direct link to 1. One identity per person" title="Direct link to 1. One identity per person" translate="no">​</a></h2>
-<p>Shared accounts (<code>ubuntu</code>, <code>admin</code>, <code>deploy</code>) destroy attribution. Every
-person gets their own login on the bastion, even if they land on a shared
-account on the target.</p>
-<ul>
-<li class="">Plain bastion: one Unix user per person, provisioned from your directory.</li>
-<li class="">Gateway: users exist at the gateway; the target account (<code>remote_user</code>) is
-part of the grant. Orion Belt logs both who you are and which account you
-used.</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="2-keys-only-no-passwords">2. Keys only, no passwords<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#2-keys-only-no-passwords" class="hash-link" aria-label="Direct link to 2. Keys only, no passwords" title="Direct link to 2. Keys only, no passwords" translate="no">​</a></h2>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain"># /etc/ssh/sshd_config</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">PasswordAuthentication no</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">KbdInteractiveAuthentication no</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">PermitRootLogin no</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">PubkeyAuthentication yes</span><br></div></code></pre></div></div>
-<p>Prefer ed25519 keys. Hardware-backed keys (<code>ed25519-sk</code>, <code>ecdsa-sk</code>) keep
-the private key on a FIDO2 token, so a stolen laptop disk is not a stolen key.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="3-short-lived-credentials-beat-key-rotation">3. Short-lived credentials beat key rotation<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#3-short-lived-credentials-beat-key-rotation" class="hash-link" aria-label="Direct link to 3. Short-lived credentials beat key rotation" title="Direct link to 3. Short-lived credentials beat key rotation" translate="no">​</a></h2>
-<p>Long-lived keys in <code>authorized_keys</code> outlive the people who own them.
-<a href="https://man.openbsd.org/ssh-keygen#CERTIFICATES" target="_blank" rel="noopener noreferrer" class="">SSH certificates</a> signed
-by a CA expire on their own. With OpenSSH, set <code>TrustedUserCAKeys</code> on the
-hosts and issue certificates with <code>ssh-keygen -s ca -V +8h</code>. Orion Belt can
-run that CA for you (<a class="" href="https://orion-belt.dev/blog/optional-ssh-ca">optional SSH CA</a>).</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="4-mfa-at-the-door">4. MFA at the door<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#4-mfa-at-the-door" class="hash-link" aria-label="Direct link to 4. MFA at the door" title="Direct link to 4. MFA at the door" translate="no">​</a></h2>
-<p>The bastion is where MFA belongs: one place to enforce it, rather than every
-host. Options: FIDO2 SSH keys (the touch is the second factor), TOTP through
-PAM, or a gateway that requires TOTP or WebAuthn for the console
-(<a class="" href="https://orion-belt.dev/blog/mfa-webauthn-ssh">MFA and WebAuthn</a>).</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="5-expose-as-little-as-possible">5. Expose as little as possible<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#5-expose-as-little-as-possible" class="hash-link" aria-label="Direct link to 5. Expose as little as possible" title="Direct link to 5. Expose as little as possible" translate="no">​</a></h2>
-<ul>
-<li class="">Only the bastion accepts SSH from outside. Targets accept SSH only from the
-bastion's address, or not at all.</li>
-<li class="">With a reverse-agent gateway, targets open <strong>no inbound port</strong>: the agent
-dials out (<a class="" href="https://orion-belt.dev/blog/why-reverse-ssh-agents">why</a>). There is nothing to scan.</li>
-<li class="">Disable features you don't use on the bastion itself:</li>
-</ul>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">AllowTcpForwarding no      # unless you rely on ProxyJump through it</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">X11Forwarding no</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">AllowAgentForwarding no</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">PermitTunnel no</span><br></div></code></pre></div></div>
-<p>Agent forwarding on a shared bastion lets anyone with root on it use your
-keys while you're connected. Use <code>ProxyJump</code> (<code>ssh -J bastion target</code>)
-instead: the connection to the target is end to end from your laptop.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="6-least-privilege-and-time-boxed">6. Least privilege, and time-boxed<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#6-least-privilege-and-time-boxed" class="hash-link" aria-label="Direct link to 6. Least privilege, and time-boxed" title="Direct link to 6. Least privilege, and time-boxed" translate="no">​</a></h2>
-<p>Standing access to production is the norm and the problem. Grant access per
-machine, and for privileged access, for a limited time after approval.
-In <a href="https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final" target="_blank" rel="noopener noreferrer" class="">NIST SP 800-53 Rev. 5</a>,
-the controls auditors map this to are AC-6 (least privilege) and AC-2
-(account management).</p>
-<p>In Orion Belt, grants are per user, machine and remote user, and
-<a class="" href="https://orion-belt.dev/blog/jit-access-approvals">just-in-time requests</a> expire on their own.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="7-record-sessions-off-the-target">7. Record sessions off the target<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#7-record-sessions-off-the-target" class="hash-link" aria-label="Direct link to 7. Record sessions off the target" title="Direct link to 7. Record sessions off the target" translate="no">​</a></h2>
-<p>Logs on the target can be edited by root on the target. Record at the
-bastion. On a plain jump host with <code>ProxyJump</code> you can't see inside the
-session (it's encrypted end to end), so recording needs a gateway that
-terminates SSH. See
-<a class="" href="https://orion-belt.dev/blog/how-to-audit-ssh-access-linux">how to audit SSH access on Linux</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="8-ship-logs-alert-on-the-unusual">8. Ship logs, alert on the unusual<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#8-ship-logs-alert-on-the-unusual" class="hash-link" aria-label="Direct link to 8. Ship logs, alert on the unusual" title="Direct link to 8. Ship logs, alert on the unusual" translate="no">​</a></h2>
-<p>Send bastion logs off the box as they're written: sshd at <code>LogLevel VERBOSE</code>
-(logs key fingerprints), the gateway's audit log, and metrics. Alert on
-logins outside working hours, new source addresses and failed MFA bursts.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="9-patch-it-first">9. Patch it first<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#9-patch-it-first" class="hash-link" aria-label="Direct link to 9. Patch it first" title="Direct link to 9. Patch it first" translate="no">​</a></h2>
-<p>The bastion is internet-facing and holds the keys to everything. It goes
-first in every OpenSSH and kernel update cycle, not last.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="10-plan-break-glass-before-you-need-it">10. Plan break-glass before you need it<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#10-plan-break-glass-before-you-need-it" class="hash-link" aria-label="Direct link to 10. Plan break-glass before you need it" title="Direct link to 10. Plan break-glass before you need it" translate="no">​</a></h2>
-<p>When the bastion or your identity provider is down, how do you get in? Write
-it down: a sealed local admin credential, who can use it, and how its use is
-audited and rotated afterwards.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="checklist">Checklist<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#checklist" class="hash-link" aria-label="Direct link to Checklist" title="Direct link to Checklist" translate="no">​</a></h2>
-<ul class="contains-task-list containsTaskList_mC6p">
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->One identity per person; no shared bastion logins</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Keys only; root login off</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Short-lived certificates or a gateway instead of static keys</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->MFA enforced at the bastion</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Targets accept SSH only via the bastion (or open no port at all)</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Agent forwarding off; <code>ProxyJump</code> for hops</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Per-machine, time-boxed grants for privileged access</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Sessions recorded off the target</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Logs shipped off-host with alerts</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Bastion patched first</li>
-<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->Documented break-glass</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="faq">FAQ<a href="https://orion-belt.dev/blog/ssh-bastion-host-best-practices#faq" class="hash-link" aria-label="Direct link to FAQ" title="Direct link to FAQ" translate="no">​</a></h2>
-<p><strong>Is a bastion host still needed with a VPN?</strong>
-A VPN gives network access; it doesn't decide which machine a person may log
-into, record the session or expire access. Many teams run both.</p>
-<p><strong>ProxyJump or agent forwarding?</strong>
-ProxyJump. Agent forwarding exposes your agent to anyone with root on the
-bastion for as long as you're connected.</p>
-<p><strong>What's the difference between a bastion and PAM?</strong>
-A bastion controls the network path. PAM adds who may access what, when, with
-whose approval, and a record of it. More in
-<a class="" href="https://orion-belt.dev/blog/bastion-vs-pam">SSH bastion vs PAM</a>.</p>]]></content>
-        <author>
-            <name>Orion Belt</name>
-            <uri>https://orion-belt.dev</uri>
-        </author>
-        <category label="SSH" term="SSH"/>
-        <category label="Security" term="Security"/>
-        <category label="Ops" term="Ops"/>
     </entry>
 </feed>

@@ -1,6 +1,6 @@
 # Orion Belt
 
-> Orion Belt is an open source (GNU AGPL v3.0), self-hosted SSH access gateway with privileged access management (PAM) workflows. Agents on target machines dial out to the gateway over reverse SSH, so targets need no inbound port. It provides per-machine grants, just-in-time access requests with approval, session recording and live watch, MFA (TOTP and WebAuthn), OIDC single sign-on for the console with account creation and group mappings, access roles, command rules, change tickets with an optional Jira plugin, event forwarding to Splunk or any JSON endpoint, relationship-based access control (ReBAC, optional OpenFGA), an optional SSH certificate authority, RDP/VNC tunnels, just-in-time Kubernetes RoleBindings, compliance reports, and Python, TypeScript and Go SDKs. Current version: 1.8.0.
+> Orion Belt is an open source (GNU AGPL v3.0), self-hosted SSH access gateway with privileged access management (PAM) workflows. Agents on target machines dial out to the gateway over reverse SSH, so targets need no inbound port. It provides per-machine grants, just-in-time access requests with approval, session recording and live watch, MFA (TOTP and WebAuthn), OIDC single sign-on for the console with account creation and group mappings, access roles, command rules, change tickets with an optional Jira plugin, event forwarding to Splunk or any JSON endpoint, relationship-based access control (ReBAC, optional OpenFGA), an optional SSH certificate authority, RDP/VNC tunnels, just-in-time Kubernetes RoleBindings, compliance reports, and Python, TypeScript and Go SDKs. Current version: 1.8.3.
 
 Key facts:
 
@@ -54,8 +54,13 @@ Key facts:
 
 ## Comparisons
 
-- [Open-source PAM and SSH bastion options compared](https://orion-belt.dev/blog/open-source-pam-landscape): Teleport, Boundary, Warpgate, jump hosts, Orion Belt
-- [Orion Belt vs Teleport](https://orion-belt.dev/blog/orion-belt-vs-teleport)
+- [Open-source PAM and SSH bastion options compared](https://orion-belt.dev/blog/open-source-pam-landscape): Teleport, Boundary, Warpgate, JumpServer, jump hosts, Orion Belt
+- [How Orion Belt compares](https://orion-belt.dev/compare): side by side with Teleport Community Edition and Warpgate
+- [Orion Belt vs Teleport](https://orion-belt.dev/blog/orion-belt-vs-teleport): Community Edition terms, access requests, protocols
+- [Orion Belt vs Warpgate](https://orion-belt.dev/blog/orion-belt-vs-warpgate): agents that dial out or a bastion that connects in
+- [Orion Belt vs HashiCorp Boundary](https://orion-belt.dev/blog/orion-belt-vs-boundary): options after the Community Edition was archived
+- [Orion Belt vs JumpServer](https://orion-belt.dev/blog/orion-belt-vs-jumpserver): what needs the Enterprise Edition
+- [Orion Belt vs Apache Guacamole](https://orion-belt.dev/blog/orion-belt-vs-guacamole): browser desktops or controlled access
 
 ## Releases
 
@@ -74,6 +79,7 @@ Key facts:
 ## Optional
 
 - [Blog](https://orion-belt.dev/blog): all posts
+- [2026 review and 2027 roadmap](https://orion-belt.dev/blog/roadmap-2027)
 - [Roadmap](https://github.com/orion-belt-dev/orion-belt/blob/master/docs/ROADMAP.md)
 - [Security policy](https://github.com/orion-belt-dev/orion-belt/blob/master/SECURITY.md)
 - [OpenAPI spec](https://github.com/orion-belt-dev/orion-belt/blob/master/docs/openapi/openapi.yaml)
