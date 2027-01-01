@@ -80,7 +80,7 @@ echo "==> Building linux/amd64 binaries + packages into dist/"
 mkdir -p "$ROOT/dist"
 (
   cd "$ROOT"
-  export GOTOOLCHAIN=go1.27.3
+  export GOTOOLCHAIN=go1.27.5
   GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o dist/orion-belt-server ./cmd/server
   GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o dist/orion-belt-agent ./cmd/agent
 )

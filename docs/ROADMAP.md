@@ -2,7 +2,7 @@
 
 ## Current Status
 
-**Version:** v1.8.1
+**Version:** v1.8.3
 **Status:** Stable SSH PAM with RDP/VNC and just-in-time Kubernetes access through the agent tunnel, compliance reports, risk policy and anomaly flags, OIDC console sign-in with provisioning, group mappings and a group poll, access roles, command rules, SIEM forwarding, change tickets and capability definitions. SAML/LDAP, the secrets vault, OPA and the database gateway are next.
 
 ## Unreleased on `master`
@@ -23,6 +23,8 @@ Nothing yet.
 | v1.7.0 | OIDC console sign-in (#11), SIEM forwarding (#51), change tickets with Jira (#52), capability definitions (#55) |
 | v1.8.0 | SSO provisioning and IdP group mappings (#14, #15, PR #211), group poll with stored refresh tokens (#16), access roles on top of ReBAC grants (#43), command rules for exec requests and shells (#44), anomaly thresholds edited live with a preview (part of #46), `APIError.Kind` in the SDKs (PR #220) |
 | v1.8.1 | Security release: shell and YAML injection in agent install scripts and Kubernetes manifests, reported by Ugur Celik (PR #235) |
+| v1.8.2 | Security release: agent control commands refused in user sessions, signed remote updates, machine admin state, agent certificates and SSO accounts bound to their subject, sessions refused when recording cannot start; reported by Ugur Celik, one issue found internally (PR #242) |
+| v1.8.3 | Dependency and runtime refresh: latest compatible Go modules, console built with Vite 8.4.6, container images take Alpine package fixes (busybox CVE-2026-124747); no API or configuration changes |
 
 ## Open work
 
@@ -363,5 +365,5 @@ Helpful directions right now:
 
 Tags and merged PRs are the history. **v1.0.0** is the first release we call stable SSH PAM (API notes + ops docs + smoke). Open GitHub issues (FR-x.y) are the source of truth for planned work; this file summarises them.
 
-**Last updated:** 2026-12-20  
+**Last updated:** 2027-01-01  
 **Maintainer:** Mohamed Zrouga ([@zrougamed](https://github.com/zrougamed))

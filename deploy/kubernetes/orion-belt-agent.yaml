@@ -87,7 +87,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agent
-          image: ghcr.io/orion-belt-dev/orion-belt-agent:1.8.1@sha256:3cbaa76b7e9aed8bd5ae28a7e7299ab1604a31b3e0ad5b3d6f9260c73a4c58b6
+          image: ghcr.io/orion-belt-dev/orion-belt-agent:1.8.2@sha256:ff6147b1388e943256b3c6f76f12683f228f5a17ec792113cf6d126ea12d745e
           env:
             - name: ORION_SERVER_HOST
               value: "orion-gateway.example.com"

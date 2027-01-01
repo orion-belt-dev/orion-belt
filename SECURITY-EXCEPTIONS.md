@@ -4,11 +4,19 @@ Findings left in place, with a review date. Scanner ignore files are not used.
 
 ## GO-2026-5932
 
-- Package: `golang.org/x/crypto@v0.58.0`, package `golang.org/x/crypto/openpgp`
+- Package: `golang.org/x/crypto@v0.62.0`, package `golang.org/x/crypto/openpgp`
 - Advisory: [GO-2026-5932](https://pkg.go.dev/vuln/GO-2026-5932)
-- Why: `openpgp` is unmaintained and has no fixed release. This module is required for `golang.org/x/crypto/argon2` (`pkg/auth`). `govulncheck` on 2026-10-22 (Go 1.27.3) reports the vulnerable symbols are not called.
+- Why: `openpgp` is unmaintained and has no fixed release. This module is required for `golang.org/x/crypto/argon2` (`pkg/auth`). `govulncheck` on 2027-01-01 (Go 1.27.5) reports the vulnerable symbols are not called.
 - Owner: mdarguechi
 - Review by: 2027-01-20
+
+## GHSA-fjhj-hvgg-j937 (CVE-2026-162186)
+
+- Package: `go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.48.0`
+- Advisory: [GHSA-fjhj-hvgg-j937](https://github.com/advisories/GHSA-fjhj-hvgg-j937) (Medium, OTLP retry budget bypass)
+- Why: false positive in `osv-scanner`. The flaw is fixed in `otlptracehttp` and `otlptracegrpc` v1.48.0, the versions in `go.mod`. The base `otlptrace` module carried the code only before v1.3.0, but its advisory entry has no fixed version, so every release matches.
+- Owner: mdarguechi
+- Review by: 2027-03-31
 
 ## AVD-KSV-0050
 

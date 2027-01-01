@@ -1,46 +1,42 @@
 version: 2
+
+# Every ecosystem joins one group, so version updates arrive as a single
+# weekly pull request instead of one per ecosystem.
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: weekly
+
 updates:
   - package-ecosystem: gomod
     directory: /
-    schedule:
-      interval: weekly
-    groups:
-      go_modules:
-        patterns: ["*"]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
 
   - package-ecosystem: npm
     directory: /web/ui
-    schedule:
-      interval: weekly
-    groups:
-      npm_and_yarn:
-        patterns: ["*"]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
 
   # SDK dev tooling only: neither SDK has runtime dependencies.
   - package-ecosystem: npm
     directory: /sdk/js
-    schedule:
-      interval: weekly
-    groups:
-      sdk-js:
-        patterns: ["*"]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
 
   - package-ecosystem: uv
     directory: /sdk/python
-    schedule:
-      interval: weekly
-    groups:
-      sdk-python:
-        patterns: ["*"]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
 
   # Actions are pinned by commit SHA; Dependabot updates the SHA and the
   # version comment together.
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
 
   - package-ecosystem: docker
     directory: /docker
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
