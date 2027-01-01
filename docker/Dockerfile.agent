@@ -24,7 +24,9 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 # auth. It only needs to reach the server outbound.
 # scp (openssh-client-common) is the receiving end of ocp copies: the agent
 # runs "scp -t <path>" for an upload and "scp -f <path>" for a download.
-RUN apk add --no-cache ca-certificates openssh-client-common
+# apk upgrade: take package fixes released after the pinned base image.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates openssh-client-common
 
 WORKDIR /app
 

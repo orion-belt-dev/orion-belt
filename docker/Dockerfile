@@ -33,7 +33,9 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 # su-exec: the entrypoint starts as root only to hand the mounted volumes to
 # the service user (volumes from earlier images are root-owned), then runs
 # the server as that user.
-RUN apk add --no-cache ca-certificates openssh-keygen su-exec \
+# apk upgrade: take package fixes released after the pinned base image.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates openssh-keygen su-exec \
     && addgroup -S -g 10001 orionbelt \
     && adduser -S -D -H -u 10001 -G orionbelt -h /var/lib/orion-belt -s /sbin/nologin orionbelt
 
