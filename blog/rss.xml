@@ -4,10 +4,52 @@
         <title>Orion Belt Blog</title>
         <link>https://orion-belt.dev/blog</link>
         <description>Orion Belt Blog</description>
-        <lastBuildDate>Fri, 25 Dec 2026 12:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Fri, 01 Jan 2027 12:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
+        <item>
+            <title><![CDATA[Orion Belt 1.8.3 — dependency and container image updates]]></title>
+            <link>https://orion-belt.dev/blog/orion-belt-v1-8-3</link>
+            <guid>https://orion-belt.dev/blog/orion-belt-v1-8-3</guid>
+            <pubDate>Fri, 01 Jan 2027 12:00:00 GMT</pubDate>
+            <description><![CDATA[Orion Belt 1.8.3 updates the Go modules and the web console's libraries, and its container images include the Alpine fix for busybox CVE-2026-124747. No API, configuration or database changes.]]></description>
+            <content:encoded><![CDATA[<p><strong>Orion Belt 1.8.3</strong> is a maintenance release. It updates the libraries
+Orion Belt is built with and the packages in its container images. There are
+no new features, and no API, configuration or database changes.</p>
+<!-- -->
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="container-images">Container images<a href="https://orion-belt.dev/blog/orion-belt-v1-8-3#container-images" class="hash-link" aria-label="Direct link to Container images" title="Direct link to Container images" translate="no">​</a></h2>
+<p>The Alpine base of the 1.8.2 images contains a busybox version with a
+High-severity vulnerability, CVE-2026-124747. The 1.8.3 server and agent
+images install Alpine's fixed package, and the build now applies the package
+fixes Alpine has published since the base image was made.</p>
+<p>This concerns the container images only. The <code>.deb</code>, <code>.rpm</code>, <code>.apk</code> and other
+packages do not include busybox.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="libraries">Libraries<a href="https://orion-belt.dev/blog/orion-belt-v1-8-3#libraries" class="hash-link" aria-label="Direct link to Libraries" title="Direct link to Libraries" translate="no">​</a></h2>
+<ul>
+<li class="">The server, agent and clients are built with the latest compatible versions
+of their Go modules, including gin 1.13.0 and creack/pty 1.1.25.</li>
+<li class="">The web console is rebuilt with current versions of its JavaScript
+libraries.</li>
+</ul>
+<p>The Python and TypeScript SDKs stay at 1.4.0: none of their published code
+changed.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-to-do">What to do<a href="https://orion-belt.dev/blog/orion-belt-v1-8-3#what-to-do" class="hash-link" aria-label="Direct link to What to do" title="Direct link to What to do" translate="no">​</a></h2>
+<ul>
+<li class=""><strong>Containers:</strong> pull the 1.8.3 server and agent images and recreate the
+containers. If you pin <code>ORION_IMAGE_TAG</code>, set it to <code>1.8.3</code>. If your
+Kubernetes manifest pins the agent image by digest, update the digest.</li>
+<li class=""><strong>Packages:</strong> upgrade when convenient. If you run 1.8.1 or earlier, upgrade
+the server and the agents now:
+<a class="" href="https://orion-belt.dev/blog/orion-belt-v1-8-2">1.8.2</a> fixed security problems in both.</li>
+<li class=""><strong>Building from source:</strong> use Go 1.27.5 or later, and Node 26 for the web
+console.</li>
+</ul>
+<p>The <a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.8.3" target="_blank" rel="noopener noreferrer" class="">release notes</a>
+have the steps to verify the downloads.</p>]]></content:encoded>
+            <category>Security</category>
+            <category>Self-hosted</category>
+        </item>
         <item>
             <title><![CDATA[Orion Belt 1.8.2 — security release hardening agents, auth and releases]]></title>
             <link>https://orion-belt.dev/blog/orion-belt-v1-8-2</link>
@@ -1312,77 +1354,6 @@ whose approval, and a record of it. More in
             <category>SSH</category>
             <category>Security</category>
             <category>Ops</category>
-        </item>
-        <item>
-            <title><![CDATA[Orion Belt 1.1 and 1.2 — tracing, report exports, usage analytics and a one-line installer]]></title>
-            <link>https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2</link>
-            <guid>https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2</guid>
-            <pubDate>Wed, 05 Aug 2026 12:00:00 GMT</pubDate>
-            <description><![CDATA[Orion Belt 1.1.0 adds OpenTelemetry tracing across the gateway and agent, PDF/CSV/SIEM report exports, a usage analytics dashboard, an org-wide notification policy and a Go SDK. 1.2.0 adds a one-line server installer and in-app notifications.]]></description>
-            <content:encoded><![CDATA[<p>Two releases landed two weeks after 1.0: <strong>Orion Belt 1.1.0</strong> on July 30
-and <strong>1.2.0</strong> on July 31. 1.1 is about seeing what the gateway does. 1.2 is
-about getting it installed.</p>
-<!-- -->
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="110-observability-and-reporting">1.1.0: observability and reporting<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#110-observability-and-reporting" class="hash-link" aria-label="Direct link to 1.1.0: observability and reporting" title="Direct link to 1.1.0: observability and reporting" translate="no">​</a></h2>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="opentelemetry-tracing">OpenTelemetry tracing<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#opentelemetry-tracing" class="hash-link" aria-label="Direct link to OpenTelemetry tracing" title="Direct link to OpenTelemetry tracing" translate="no">​</a></h3>
-<p>The gateway and agents can emit OTLP traces to any collector (OpenTelemetry
-Collector, Jaeger, Tempo, Honeycomb). One trace covers an SSH session end to
-end: authorization at the gateway, the gateway → agent hop, and the agent →
-target hop. When a connection is slow, the trace shows which hop. It's off by
-default and costs nothing when disabled. Details in
-<a class="" href="https://orion-belt.dev/blog/opentelemetry-ssh-tracing">Tracing SSH sessions with OpenTelemetry</a>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="report-exports">Report exports<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#report-exports" class="hash-link" aria-label="Direct link to Report exports" title="Direct link to Report exports" translate="no">​</a></h3>
-<p>Audit and security reports export as <strong>PDF</strong> for reviewers, <strong>CSV</strong> for
-spreadsheets, and a <strong>SIEM-oriented</strong> format for log pipelines, from the
-console or the API.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="usage-analytics">Usage analytics<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#usage-analytics" class="hash-link" aria-label="Direct link to Usage analytics" title="Direct link to Usage analytics" translate="no">​</a></h3>
-<p>A dashboard with access volume, approval latency and the most used targets.
-It answers "who actually uses production access, and how long do approvals
-take?" without exporting the audit log first.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="notification-policy">Notification policy<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#notification-policy" class="hash-link" aria-label="Direct link to Notification policy" title="Direct link to Notification policy" translate="no">​</a></h3>
-<p>Users choose which notifications they get; admins set an org-wide policy that
-bounds those choices. A user can't opt out of something the policy requires.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="go-sdk">Go SDK<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#go-sdk" class="hash-link" aria-label="Direct link to Go SDK" title="Direct link to Go SDK" translate="no">​</a></h3>
-<p>A Go client for the public API, for scripts and integrations that would
-otherwise hand-roll HTTP calls. First-pass Python, JavaScript and .NET
-clients ship alongside it as a starting point.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="120-install-and-day-to-day">1.2.0: install and day-to-day<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#120-install-and-day-to-day" class="hash-link" aria-label="Direct link to 1.2.0: install and day-to-day" title="Direct link to 1.2.0: install and day-to-day" translate="no">​</a></h2>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="one-line-server-installer">One-line server installer<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#one-line-server-installer" class="hash-link" aria-label="Direct link to One-line server installer" title="Direct link to One-line server installer" translate="no">​</a></h3>
-<p><code>scripts/install-server.sh</code> installs the server from the distribution
-packages, sets up a local PostgreSQL (or reuses one, or takes a DSN), asks for
-the public URL and WebAuthn settings, enables the systemd or OpenRC service,
-and writes an <code>osh</code> client config for the user who ran it.</p>
-<p>The public URL is now a first-class setting (<code>server.public_url</code>). The
-<strong>Add agent</strong> flow and the setup wizard use it, so generated agent install
-commands point at the right address.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="in-app-notifications">In-app notifications<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#in-app-notifications" class="hash-link" aria-label="Direct link to In-app notifications" title="Direct link to In-app notifications" translate="no">​</a></h3>
-<p>Access request events appear in the console's notification bell. Admins also
-get a notice when WebAuthn is enabled in the config but fails to start, which
-used to fail silently.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="fixes">Fixes<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#fixes" class="hash-link" aria-label="Direct link to Fixes" title="Direct link to Fixes" translate="no">​</a></h3>
-<ul>
-<li class="">Agents and users with recorded sessions or grants can be hard-deleted; the
-schema repairs its foreign keys on migrate.</li>
-<li class="">Deleting an agent through the API also removes its synthetic agent user,
-as the CLI already did.</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="known-limitations-in-120">Known limitations in 1.2.0<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#known-limitations-in-120" class="hash-link" aria-label="Direct link to Known limitations in 1.2.0" title="Direct link to Known limitations in 1.2.0" translate="no">​</a></h2>
-<p>From the release notes, so you can plan around them:</p>
-<ul>
-<li class="">Revoking or pausing an agent can be undone when the agent reconnects.</li>
-<li class=""><code>POST /public/register/client</code> still accepts <code>is_admin</code> for lab bootstrap;
-lock it down in production.</li>
-<li class="">Recording retention targets cast files by modification time and may leave
-encrypted files or session rows behind.</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="upgrade">Upgrade<a href="https://orion-belt.dev/blog/orion-belt-v1-1-and-v1-2#upgrade" class="hash-link" aria-label="Direct link to Upgrade" title="Direct link to Upgrade" translate="no">​</a></h2>
-<p>Install 1.2.0 and restart. Migrations run on start.</p>
-<p>Release notes:
-<a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.1.0" target="_blank" rel="noopener noreferrer" class="">v1.1.0</a> ·
-<a href="https://github.com/orion-belt-dev/orion-belt/releases/tag/v1.2.0" target="_blank" rel="noopener noreferrer" class="">v1.2.0</a></p>]]></content:encoded>
-            <category>PAM</category>
-            <category>Ops</category>
-            <category>Observability</category>
         </item>
     </channel>
 </rss>

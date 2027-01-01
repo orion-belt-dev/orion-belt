@@ -59,6 +59,8 @@ Key facts:
 
 ## Releases
 
+- [Orion Belt 1.8.3](https://orion-belt.dev/blog/orion-belt-v1-8-3): dependency update, container images with the busybox fix for CVE-2026-124747
+- [Orion Belt 1.8.2](https://orion-belt.dev/blog/orion-belt-v1-8-2): security release, hardens the agent control channel, agent authentication, sign-on and session recording
 - [Orion Belt 1.8.1](https://orion-belt.dev/blog/orion-belt-v1-8-1): security release, fixes injection in agent install scripts and Kubernetes manifests
 - [Orion Belt 1.8](https://orion-belt.dev/blog/orion-belt-v1-8): SSO provisioning and group mappings, access roles, command rules, live anomaly thresholds
 - [Orion Belt 1.7](https://orion-belt.dev/blog/orion-belt-v1-7): OIDC single sign-on, change tickets with Jira, SIEM forwarding, capability definitions
